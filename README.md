@@ -1,7 +1,7 @@
 # Portfolio Assistant
 
-[![CI](https://github.com/AkosKappel/ai/actions/workflows/ci.yml/badge.svg)](https://github.com/AkosKappel/ai/actions/workflows/ci.yml)
-[![Eval](https://github.com/AkosKappel/ai/actions/workflows/eval.yml/badge.svg)](https://github.com/AkosKappel/ai/actions/workflows/eval.yml)
+[![CI](https://github.com/AkosKappel/portfolio-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/AkosKappel/portfolio-assistant/actions/workflows/ci.yml)
+[![Eval](https://github.com/AkosKappel/portfolio-assistant/actions/workflows/eval.yml/badge.svg)](https://github.com/AkosKappel/portfolio-assistant/actions/workflows/eval.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 The "Ask about me" chat on [akoskappel.dev](https://akoskappel.dev). Visitors and recruiters ask about my experience, skills and projects, and get a streamed answer in their language, written from the portfolio's own public content and linked to the pages it came from.
