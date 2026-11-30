@@ -22,6 +22,52 @@
         }
       ],
       "pagesPicked": 19
+    },
+    {
+      "date": "2026-11-30",
+      "models": [
+        {
+          "model": "groq/openai/gpt-oss-120b",
+          "cases": 34,
+          "answered": 34,
+          "passed": 33,
+          "errors": 0,
+          "followUps": 33
+        },
+        {
+          "model": "workers-ai/@cf/google/gemma-4-26b-a4b-it",
+          "cases": 34,
+          "answered": 34,
+          "passed": 32,
+          "errors": 0,
+          "followUps": 34
+        },
+        {
+          "model": "gemini/gemini-3.5-flash-lite",
+          "cases": 34,
+          "answered": 34,
+          "passed": 32,
+          "errors": 0,
+          "followUps": 34
+        },
+        {
+          "model": "groq/qwen/qwen3.8-27b",
+          "cases": 34,
+          "answered": 34,
+          "passed": 32,
+          "errors": 0,
+          "followUps": 32
+        },
+        {
+          "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
+          "cases": 34,
+          "answered": 34,
+          "passed": 9,
+          "errors": 0,
+          "followUps": 9
+        }
+      ],
+      "pagesPicked": 29
     }
   ]
 }
