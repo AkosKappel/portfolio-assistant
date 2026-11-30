@@ -38,7 +38,7 @@ The Worker is stateless apart from in-memory cooldowns. It has no database and s
 Sending the whole knowledge (about 18,000 characters, 6,000 tokens) with every question used up Groq's free daily token quota after a few dozen questions. So a chat question first goes to a page picker, through function calling:
 
 - [src/pages.ts](../src/pages.ts) splits `/llms-full.txt` into the site's pages: `/contact`, `/about`, `/experience`, `/education`, `/skills`, one page per project (`/projects/<slug>`, from its `Page:` link), and `/projects`, a one-line list of every project with its stack, for questions across projects.
-- The picker gets a table of contents (one line per page, about 3,000 characters) and the conversation, and must call `get_pages` with 1 to 4 paths (`tool_choice: "required"`, the paths as an `enum`). Unknown paths are dropped.
+- The picker gets a table of contents (one line per page, about 3,000 characters) and the conversation, and must call `get_pages` with 1 to 4 paths (`tool_choice: "required"`, the paths as an `enum`). Unknown paths are dropped. A pick with `/projects` always gets `/experience` too: technology questions need the jobs as well, and pickers often named only `/projects` for them.
 - Pickers in order (`PAGE_PICKERS`): Groq `openai/gpt-oss-120b` (about 0.5 to 0.8 s), then Gemini `gemini-3.5-flash-lite` (about 1 s). Each gets 6 s and shares its cooldown with the answering model of the same name.
 - The answer then sees the introduction, the picked pages and the page the visitor is reading. The picked pages are its sources.
 - When no picker answers (quota, timeout, an unclear message like "Thanks!"), the answer gets the whole knowledge and no sources, as before. A question never fails because of the picker.
@@ -138,7 +138,7 @@ All free tiers. No account has a payment method, so nothing can be billed. The o
 | 2   | Workers AI       | `@cf/google/gemma-4-26b-a4b-it`      | `chat_template_kwargs: { enable_thinking: false }` | 30/30, 100 %   | 0.4 s              | 10,000 neurons a day for the account, about 230 questions (about 43 neurons each) |
 | 3   | Google AI Studio | `gemini-3.5-flash-lite`              |                                                    | 28/30, 93 %    | 0.6 to 6 s         | Per project, not published. Prompts may be used to improve Google's products.     |
 | 4   | Groq             | `qwen/qwen3.8-27b`                   |                                                    | 15/15 answered | 0.7 to 1.4 s       | Smaller than model 1: it returned 429 for the other 15 questions after retries    |
-| 5   | OpenRouter       | `nvidia/nemotron-3.5-lightning:free` |                                                    | 21/30, 70 %    | 2 to 3.5 s         | 50 free requests a day (account without credits), 20 a minute                     |
+| 5   | OpenRouter       | `nvidia/nemotron-3.5-lightning:free` | `reasoning: { enabled: false }`                    | 21/30, 70 %    | 2 to 3.5 s         | 50 free requests a day (account without credits), 20 a minute                     |
 
 Why this order:
 
@@ -146,7 +146,7 @@ Why this order:
 - **Workers AI Gemma** passed everything and has the largest daily allowance, so it takes over when Groq's per-minute limit runs out.
 - **Gemini** answers well, but its free tier closed 2 of 10 streams mid-answer in a direct test, and both eval misses were such cut-off answers.
 - **Qwen** answered correctly, but its free quota ran out after 15 questions in a row.
-- **OpenRouter Nemotron** returned 7 empty answers out of 30 and missed a fact, so it is the last resort.
+- **OpenRouter Nemotron** returned 7 empty answers out of 30 and missed a fact, so it is the last resort. On 2026-11-30 it returned 25 empty answers out of 34: its reasoning used up the token limit before any answer text, so reasoning is turned off.
 
 One question costs about 5,000 input tokens (the knowledge is about 4,500) plus the answer. Groq's per-minute token limit allows roughly one question a minute, so bursts move on to Workers AI.
 

@@ -46,12 +46,17 @@ export async function prepareAnswer(
     : undefined;
   if (!picked) return { system: buildSystemPrompt(knowledge, chat.locale, { page }), sources: [] };
 
-  const paths = new Set(current ? [current.path, ...picked.paths] : picked.paths);
+  // A technology question needs the jobs as well as the projects, but pickers often name only
+  // /projects for it (the Elixir eval case, 2026-11-30), so the jobs come along every time.
+  const chosen = picked.paths.includes("/projects")
+    ? [...picked.paths, "/experience"]
+    : picked.paths;
+  const paths = new Set(current ? [current.path, ...chosen] : chosen);
   const text = `${introduction(knowledge)}\n\n${pagesText(pages, paths)}`;
   return {
     system: buildSystemPrompt(text, chat.locale, { picked: true, page }),
     sources: pages
-      .filter((p) => picked.paths.includes(p.path))
+      .filter((p) => chosen.includes(p.path))
       .map(({ path, title }) => ({ path, title })),
   };
 }

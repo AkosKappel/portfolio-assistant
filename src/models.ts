@@ -179,12 +179,14 @@ export const MODELS: Model[] = [
     "qwen/qwen3.8-27b",
     (env) => env.GROQ_API_KEY,
   ),
-  // 70 %, with several empty answers; only 50 free requests a day.
+  // Only 50 free requests a day. With its default reasoning it streamed empty answers (25 of 34
+  // on 2026-11-30): the reasoning used up the token limit before any answer text.
   openAiCompatible(
     "openrouter",
     "https://openrouter.ai/api/v1/chat/completions",
     "nvidia/nemotron-3.5-lightning:free",
     (env) => env.OPENROUTER_API_KEY,
+    { reasoning: { enabled: false } },
   ),
 ];
 

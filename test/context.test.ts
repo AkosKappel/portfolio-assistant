@@ -93,6 +93,18 @@ describe("prepareAnswer", () => {
     });
   });
 
+  it("adds the jobs to a pick of the project list, since a technology question needs both", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { system, sources } = await prepareAnswer(
+      KNOWLEDGE,
+      { messages: [user("Where has he used Elixir?")], locale: "en", mode: "chat" },
+      env,
+      [picker(async () => ["/projects"])],
+    );
+    expect(system).toContain("Builds Core3.");
+    expect(sources.map((s) => s.path)).toEqual(["/experience", "/projects"]);
+  });
+
   it("falls back to the whole knowledge when no picker answers", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const failing = picker(async () => {
