@@ -85,6 +85,8 @@ The portfolio shows a floating "Ask about me" button on every page ([portfolio `
 | Route                                | Response                                                                   |
 | ------------------------------------ | -------------------------------------------------------------------------- |
 | `GET /health`                        | `{ "status": "ok" }`                                                       |
+| `GET /docs`                          | Swagger UI for the OpenAPI spec; `GET /` redirects here                    |
+| `GET /openapi.json`                  | The OpenAPI 3.1 spec (`src/openapi.json`), public, cached for an hour      |
 | `POST /chat`                         | The answer as a `text/plain` stream                                        |
 | `GET /evals`                         | The weekly eval results (`evals/history.json`), public, cached for an hour |
 | `POST /feedback`                     | 204; logs a rating of one answer                                           |

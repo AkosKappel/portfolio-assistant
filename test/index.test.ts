@@ -78,6 +78,19 @@ describe("routes", () => {
     expect(runs.length).toBeGreaterThan(0);
   });
 
+  it("serves the API docs and the OpenAPI spec", async () => {
+    const root = await call("/");
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe("/docs");
+
+    const docs = await call("/docs");
+    expect(docs.headers.get("content-type")).toContain("text/html");
+    expect(await docs.text()).toContain('url: "/openapi.json"');
+
+    const spec = (await (await call("/openapi.json")).json()) as { paths: object };
+    expect(Object.keys(spec.paths).sort()).toEqual(["/chat", "/evals", "/feedback", "/health"]);
+  });
+
   it("returns 404 for unknown routes", async () => {
     expect((await call("/nope")).status).toBe(404);
     expect((await call("/health", { method: "POST" })).status).toBe(404);

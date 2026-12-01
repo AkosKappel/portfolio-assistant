@@ -1,0 +1,296 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Portfolio Assistant",
+    "version": "0.1.0",
+    "summary": "The \"Ask about me\" chat on akoskappel.dev.",
+    "description": "Answers questions about Ákos Kappel's experience, skills and projects from the portfolio's public content, streamed from the first of five free models that responds.\n\n`POST /chat` and `POST /feedback` accept requests only from the portfolio's origin, and `/chat` also needs a single-use Cloudflare Turnstile token, so they cannot be tried from this page. Try the chat on [akoskappel.dev](https://akoskappel.dev) instead. Errors are JSON `{ \"error\": \"...\" }`.",
+    "license": { "name": "MIT", "identifier": "MIT" }
+  },
+  "externalDocs": {
+    "description": "Architecture: fallback rules, page picking, the system prompt",
+    "url": "https://github.com/AkosKappel/portfolio-assistant/blob/main/docs/ARCHITECTURE.md"
+  },
+  "servers": [{ "url": "https://ai.akoskappel.dev" }],
+  "tags": [
+    { "name": "Chat", "description": "Used by the chat on akoskappel.dev" },
+    { "name": "Public", "description": "Open to anyone" }
+  ],
+  "paths": {
+    "/chat": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Ask a question",
+        "description": "Picks the pages the question needs, then streams the answer as plain text from the first model that responds. Checks run cheapest first: origin, body size, rate limit (5 a minute per IP), request shape, then Turnstile.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ChatRequest" },
+              "examples": {
+                "chat": {
+                  "summary": "A question",
+                  "value": {
+                    "messages": [{ "role": "user", "content": "Where does he work?" }],
+                    "locale": "en",
+                    "turnstileToken": "<token from the Turnstile widget>",
+                    "page": "/experience"
+                  }
+                },
+                "recruiter": {
+                  "summary": "Recruiter mode",
+                  "value": {
+                    "messages": [{ "role": "user", "content": "<job description>" }],
+                    "locale": "en",
+                    "turnstileToken": "<token from the Turnstile widget>",
+                    "mode": "recruiter"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer, streamed as it is written",
+            "headers": {
+              "X-Assistant-Model": {
+                "description": "The model that wrote the answer, for `POST /feedback`",
+                "schema": { "type": "string", "examples": ["groq/openai/gpt-oss-120b"] }
+              },
+              "X-Assistant-Sources": {
+                "description": "URL-encoded JSON list of the pages the answer was written from, `[]` when the whole knowledge was used",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "%5B%7B%22path%22%3A%22%2Fexperience%22%2C%22title%22%3A%22Experience%22%7D%5D"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": { "type": "string" },
+                "description": "Markdown. The last line may suggest follow-up questions, starting with `>>` and separated by `|`.",
+                "example": "<the answer in Markdown>\n>> What did he build there? | Which languages does he use?"
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "403": {
+            "description": "Origin not allowed, or the bot check failed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": {
+            "description": "More than 5 requests a minute from this IP",
+            "headers": { "Retry-After": { "schema": { "type": "integer", "examples": [60] } } },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "503": {
+            "description": "Turnstile, the knowledge or every model is unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        }
+      }
+    },
+    "/feedback": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Rate an answer",
+        "description": "Logs a thumbs up or down for the model that answered. Only the model and the rating are logged, never the text. Rate limited to 5 a minute per IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Feedback" },
+              "example": { "model": "groq/openai/gpt-oss-120b", "rating": "up" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Logged" },
+          "400": { "$ref": "#/components/responses/InvalidRequest" },
+          "403": {
+            "description": "Origin not allowed",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          },
+          "413": { "$ref": "#/components/responses/TooLarge" },
+          "429": {
+            "description": "More than 5 ratings a minute from this IP",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        }
+      }
+    },
+    "/evals": {
+      "get": {
+        "tags": ["Public"],
+        "summary": "Weekly eval results",
+        "description": "Every weekly run of the eval suite against each model, newest last. Cached for an hour, open to any origin.",
+        "responses": {
+          "200": {
+            "description": "The eval history",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/EvalHistory" } }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["Public"],
+        "summary": "Health check",
+        "description": "Also answers `HEAD`, for uptime monitors.",
+        "responses": {
+          "200": {
+            "description": "The Worker is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "const": "ok" } },
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Message": {
+        "type": "object",
+        "properties": {
+          "role": { "enum": ["user", "assistant"] },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "At most 1,000 characters (5,000 in recruiter mode)"
+          }
+        },
+        "required": ["role", "content"]
+      },
+      "ChatRequest": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Message" },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The conversation so far, the last message from the user. At most 6,000 characters in total. Recruiter mode takes exactly one message."
+          },
+          "locale": {
+            "enum": ["en", "de", "sk", "cs", "hu"],
+            "default": "en",
+            "description": "The language to answer in"
+          },
+          "turnstileToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "A single-use Cloudflare Turnstile token"
+          },
+          "mode": {
+            "enum": ["chat", "recruiter"],
+            "default": "chat",
+            "description": "`recruiter`: the only message is a job description, compared with the whole portfolio"
+          },
+          "page": {
+            "type": "string",
+            "pattern": "^/[\\w\\-/]{0,200}$",
+            "description": "The page the visitor is reading, without the language prefix. It is always in the prompt, so \"this project\" works.",
+            "examples": ["/projects/skysense"]
+          }
+        },
+        "required": ["messages", "turnstileToken"]
+      },
+      "Feedback": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "The `X-Assistant-Model` of the answer being rated"
+          },
+          "rating": { "enum": ["up", "down"] }
+        },
+        "required": ["model", "rating"]
+      },
+      "EvalHistory": {
+        "type": "object",
+        "properties": {
+          "note": { "type": "string" },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": { "type": "string", "format": "date" },
+                "pagesPicked": {
+                  "type": "integer",
+                  "description": "Cases the page picker chose pages for, instead of using the whole knowledge"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "model": { "type": "string" },
+                      "cases": { "type": "integer" },
+                      "answered": { "type": "integer" },
+                      "passed": { "type": "integer" },
+                      "errors": { "type": "integer" },
+                      "followUps": {
+                        "type": "integer",
+                        "description": "Answers that ended with the follow-up questions line"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } },
+        "required": ["error"]
+      }
+    },
+    "responses": {
+      "InvalidRequest": {
+        "description": "The body breaks a rule",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Send between 1 and 10 messages" }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The body is over 32 KB",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "error": "Request is too large" }
+          }
+        }
+      }
+    }
+  }
+}

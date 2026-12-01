@@ -6,7 +6,7 @@
 
 The "Ask about me" chat on [akoskappel.dev](https://akoskappel.dev). Visitors and recruiters ask about my experience, skills and projects, and get a streamed answer in their language, written from the portfolio's own public content and linked to the pages it came from.
 
-**Try it:** [akoskappel.dev](https://akoskappel.dev) (the chat button in the corner) · **How it works and the latest eval results:** [akoskappel.dev/assistant](https://akoskappel.dev/assistant)
+**Try it:** [akoskappel.dev](https://akoskappel.dev) (the chat button in the corner) · **How it works and the latest eval results:** [akoskappel.dev/assistant](https://akoskappel.dev/assistant) · **API docs:** [ai.akoskappel.dev/docs](https://ai.akoskappel.dev/docs)
 
 ## What it does
 
@@ -75,6 +75,8 @@ The Worker deploys from CI on every push to `main`.
 | `POST /chat`     | `{ messages, locale, turnstileToken, page?, mode? }`. Streams `text/plain`, with the model in `X-Assistant-Model` and the sources in `X-Assistant-Sources` |
 | `POST /feedback` | `{ model, rating: "up" \| "down" }`, a thumbs up or down for an answer                                                                                     |
 | `GET /evals`     | The weekly eval history                                                                                                                                    |
+
+The full reference, with every field, limit and status code, is the OpenAPI spec at [`/openapi.json`](https://ai.akoskappel.dev/openapi.json), shown with Swagger UI at [`/docs`](https://ai.akoskappel.dev/docs).
 
 Limits: up to 10 messages, 1,000 characters each and 6,000 in total (one job description of up to 5,000 characters in recruiter mode). Errors are JSON `{ "error": "..." }`. Every status code is listed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api).
 
