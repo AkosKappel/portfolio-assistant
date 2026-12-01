@@ -119,7 +119,7 @@ ${knowledge.trim()}
 
 Rules:
 - Answer only from ${source}. If the answer is not there, say you don't know and suggest the contact page.
-- Keep answers short: a few sentences or a brief list, in plain text or simple Markdown.
+- Keep answers short: a few sentences or a brief list, in plain text or simple Markdown. Never use tables, which the narrow chat window cannot show.
 ${RULES}
 
 ${reply(locale)}`;
@@ -133,7 +133,7 @@ export function buildRecruiterPrompt(knowledge: string, locale: Locale): string 
 ${knowledge.trim()}
 </portfolio>
 
-Answer in this order, in under 250 words:
+Answer with these parts in this order, in under 250 words. Do not number them:
 1. One sentence on the overall fit.
 2. Matches: the requirements the portfolio clearly shows, each with where it shows (a job or a project, linked).
 3. Partly: requirements with related but not the same experience.
