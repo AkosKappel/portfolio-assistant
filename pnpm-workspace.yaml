@@ -2,3 +2,8 @@
 allowBuilds:
   esbuild: false
   workerd: false
+
+# Wrangler's miniflare pins ws 8.21.0 (GHSA-37g9-w4hg-h9qr, local dev server only). Remove once a
+# wrangler release depends on ws 8.23 or later.
+overrides:
+  ws@<8.23.0: 8.23.1
