@@ -26,34 +26,67 @@ export class ProviderError extends Error {
   }
 }
 
+/** An OpenAI-compatible chat completions API and the secret that unlocks it. */
+type Provider = { provider: string; url: string; apiKey: (env: Env) => string };
+
+const GROQ: Provider = {
+  provider: "groq",
+  url: "https://api.groq.com/openai/v1/chat/completions",
+  apiKey: (env) => env.GROQ_API_KEY,
+};
+const GEMINI: Provider = {
+  provider: "gemini",
+  url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  apiKey: (env) => env.GEMINI_API_KEY,
+};
+const OPENROUTER: Provider = {
+  provider: "openrouter",
+  url: "https://openrouter.ai/api/v1/chat/completions",
+  apiKey: (env) => env.OPENROUTER_API_KEY,
+};
+
+async function post(
+  { url, apiKey }: Provider,
+  env: Env,
+  body: Record<string, unknown>,
+  signal: AbortSignal,
+) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { authorization: `Bearer ${apiKey(env)}`, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    await response.body?.cancel();
+    const retryAfter = Number(response.headers.get("retry-after"));
+    throw new ProviderError(response.status, retryAfter > 0 ? retryAfter : undefined);
+  }
+  return response;
+}
+
 function openAiCompatible(
-  provider: string,
-  url: string,
+  provider: Provider,
   model: string,
-  apiKey: (env: Env) => string,
   extra: Record<string, unknown> = {},
 ): Model {
   return {
-    provider,
+    provider: provider.provider,
     model,
     async open(env, { system, messages, signal }) {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { authorization: `Bearer ${apiKey(env)}`, "content-type": "application/json" },
-        body: JSON.stringify({
+      const response = await post(
+        provider,
+        env,
+        {
           model,
           messages: [{ role: "system", content: system }, ...messages],
           max_tokens: MAX_OUTPUT_TOKENS,
           stream: true,
           ...extra,
-        }),
+        },
         signal,
-      });
-      if (!response.ok || !response.body) {
-        await response.body?.cancel();
-        const retryAfter = Number(response.headers.get("retry-after"));
-        throw new ProviderError(response.status, retryAfter > 0 ? retryAfter : undefined);
-      }
+      );
+      if (!response.body) throw new ProviderError(response.status);
       return response.body;
     },
   };
@@ -91,20 +124,18 @@ export type PagePicker = Pick<Model, "provider" | "model"> & {
 };
 
 function openAiCompatiblePicker(
-  provider: string,
-  url: string,
+  provider: Provider,
   model: string,
-  apiKey: (env: Env) => string,
   extra: Record<string, unknown> = {},
 ): PagePicker {
   return {
-    provider,
+    provider: provider.provider,
     model,
     async pick(env, { system, messages, signal, paths }) {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { authorization: `Bearer ${apiKey(env)}`, "content-type": "application/json" },
-        body: JSON.stringify({
+      const response = await post(
+        provider,
+        env,
+        {
           model,
           messages: [{ role: "system", content: system }, ...messages],
           tools: [
@@ -130,13 +161,9 @@ function openAiCompatiblePicker(
           tool_choice: "required",
           max_tokens: 500,
           ...extra,
-        }),
+        },
         signal,
-      });
-      if (!response.ok) {
-        const retryAfter = Number(response.headers.get("retry-after"));
-        throw new ProviderError(response.status, retryAfter > 0 ? retryAfter : undefined);
-      }
+      );
       const data = (await response.json()) as {
         choices?: { message?: { tool_calls?: { function?: { arguments?: string } }[] } }[];
       };
@@ -156,38 +183,18 @@ function openAiCompatiblePicker(
  */
 export const MODELS: Model[] = [
   // 97 % in the evals, fastest.
-  openAiCompatible(
-    "groq",
-    "https://api.groq.com/openai/v1/chat/completions",
-    "openai/gpt-oss-120b",
-    (env) => env.GROQ_API_KEY,
-    { reasoning_effort: "low" },
-  ),
+  openAiCompatible(GROQ, "openai/gpt-oss-120b", { reasoning_effort: "low" }),
   // 100 %, about 230 questions a day. Gemma reasons by default, which took 14 s to first text.
   workersAi("@cf/google/gemma-4-26b-a4b-it", { chat_template_kwargs: { enable_thinking: false } }),
   // 93 %, but drops about one stream in five before the answer is complete.
-  openAiCompatible(
-    "gemini",
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    "gemini-3.5-flash-lite",
-    (env) => env.GEMINI_API_KEY,
-  ),
+  openAiCompatible(GEMINI, "gemini-3.5-flash-lite"),
   // Correct answers, but its free quota ran out after 15 questions.
-  openAiCompatible(
-    "groq",
-    "https://api.groq.com/openai/v1/chat/completions",
-    "qwen/qwen3.8-27b",
-    (env) => env.GROQ_API_KEY,
-  ),
+  openAiCompatible(GROQ, "qwen/qwen3.8-27b"),
   // Only 50 free requests a day. With its default reasoning it streamed empty answers (25 of 34
   // on 2026-11-30): the reasoning used up the token limit before any answer text.
-  openAiCompatible(
-    "openrouter",
-    "https://openrouter.ai/api/v1/chat/completions",
-    "nvidia/nemotron-3.5-lightning:free",
-    (env) => env.OPENROUTER_API_KEY,
-    { reasoning: { enabled: false } },
-  ),
+  openAiCompatible(OPENROUTER, "nvidia/nemotron-3.5-lightning:free", {
+    reasoning: { enabled: false },
+  }),
 ];
 
 // Models that failed recently, by `provider/model`, with the time they may be tried again.
@@ -290,19 +297,8 @@ const reason = (cause: unknown) =>
 
 /** The page pickers, tried in order. They share quotas and cooldowns with the answering models. */
 export const PAGE_PICKERS: PagePicker[] = [
-  openAiCompatiblePicker(
-    "groq",
-    "https://api.groq.com/openai/v1/chat/completions",
-    "openai/gpt-oss-120b",
-    (env) => env.GROQ_API_KEY,
-    { reasoning_effort: "low" },
-  ),
-  openAiCompatiblePicker(
-    "gemini",
-    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    "gemini-3.5-flash-lite",
-    (env) => env.GEMINI_API_KEY,
-  ),
+  openAiCompatiblePicker(GROQ, "openai/gpt-oss-120b", { reasoning_effort: "low" }),
+  openAiCompatiblePicker(GEMINI, "gemini-3.5-flash-lite"),
 ];
 
 /**
