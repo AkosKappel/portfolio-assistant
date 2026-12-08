@@ -18,7 +18,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { parseArgs } from "node:util";
 import { getPlatformProxy } from "wrangler";
 import { prepareAnswer } from "../src/context";
-import { cooldowns, MODELS, type Model, PAGE_PICKERS, ProviderError } from "../src/models";
+import { cooldowns, key, MODELS, type Model, PAGE_PICKERS, ProviderError } from "../src/models";
 import { sseToText } from "../src/stream";
 import rawCases from "./cases.json";
 import { caseMessages, checkAnswer, type EvalCase, splitFollowUps } from "./check";
@@ -41,9 +41,8 @@ const { values: args } = parseArgs({
 
 const cases = (rawCases as EvalCase[]).filter((c) => !args.case || c.id.includes(args.case));
 const models = MODELS.filter(
-  (m) => !args.model || args.model.some((filter) => `${m.provider}/${m.model}`.includes(filter)),
+  (m) => !args.model || args.model.some((filter) => key(m).includes(filter)),
 );
-const name = (model: Model) => `${model.provider}/${model.model}`;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Result = { id: string; answer?: string; failures: string[]; error?: string };
@@ -101,7 +100,7 @@ function summarize(model: Model, results: Result[]) {
   // Follow-ups are a nicety, so they are counted but do not fail a case.
   const withFollowUps = answered.filter((r) => splitFollowUps(r.answer ?? "").followUps.length > 0);
   return {
-    model: name(model),
+    model: key(model),
     answered: answered.length,
     passed: passed.length,
     rate,
@@ -189,7 +188,7 @@ try {
   }
 
   // The quality gate applies to the first model, which answers most questions in production.
-  const first = summaries.find((s) => s.model === name(MODELS[0]));
+  const first = summaries.find((s) => s.model === key(MODELS[0]));
   if (first && first.rate < PASS_RATE_GATE) {
     console.error(
       `\n${first.model} passed ${Math.round(first.rate * 100)} %, below the ${PASS_RATE_GATE * 100} % gate.`,

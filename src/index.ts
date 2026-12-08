@@ -121,24 +121,28 @@ const DOCS_PAGE = `<!doctype html>
 </body>
 </html>`;
 
+const cached = { "cache-control": "public, max-age=3600" };
+
+// Read-only routes, answered for GET and HEAD (uptime monitors often send HEAD; the runtime
+// leaves out the body for it).
 const PUBLIC_PAGES = new Map<string, () => Response>([
+  ["/health", () => Response.json({ status: "ok" })],
+  // The weekly eval results, for the portfolio's /assistant page.
+  [
+    "/evals",
+    () => Response.json(history, { headers: { ...cached, "access-control-allow-origin": "*" } }),
+  ],
   ["/", () => new Response(null, { status: 302, headers: { location: "/docs" } })],
   [
     "/docs",
     () =>
       new Response(DOCS_PAGE, {
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "public, max-age=3600",
-        },
+        headers: { ...cached, "content-type": "text/html; charset=utf-8" },
       }),
   ],
   [
     "/openapi.json",
-    () =>
-      Response.json(openapi, {
-        headers: { "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" },
-      }),
+    () => Response.json(openapi, { headers: { ...cached, "access-control-allow-origin": "*" } }),
   ],
 ]);
 
@@ -150,18 +154,6 @@ const ROUTES = new Map([
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-
-    // Uptime monitors often send HEAD; the runtime leaves out the body for it.
-    if ((request.method === "GET" || request.method === "HEAD") && pathname === "/health") {
-      return Response.json({ status: "ok" });
-    }
-
-    // The weekly eval results, public and read-only, for the portfolio's /assistant page.
-    if ((request.method === "GET" || request.method === "HEAD") && pathname === "/evals") {
-      return Response.json(history, {
-        headers: { "cache-control": "public, max-age=3600", "access-control-allow-origin": "*" },
-      });
-    }
 
     const page = PUBLIC_PAGES.get(pathname);
     if (page && (request.method === "GET" || request.method === "HEAD")) return page();

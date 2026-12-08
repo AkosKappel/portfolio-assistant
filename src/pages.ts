@@ -3,15 +3,6 @@
 
 export type Page = { path: string; title: string; summary: string; text: string };
 
-// Top-level sections of /llms-full.txt and the pages of the site that show them.
-const SECTION_PATHS: Record<string, string> = {
-  contact: "/contact",
-  about: "/about",
-  experience: "/experience",
-  education: "/education",
-  skills: "/skills",
-};
-
 const PROJECT_PAGE = /^Page: https?:\/\/[^/\s]+(\/projects\/[\w-]+)$/m;
 
 const slug = (text: string) =>
@@ -66,7 +57,8 @@ export function splitKnowledge(markdown: string): Page[] {
     const labels = [...section.body.matchAll(/^- ([^:\n(]+)/gm)].map((match) => match[1].trim());
     const outline = subheadings.length ? subheadings : labels;
     pages.push({
-      path: SECTION_PATHS[slug(section.heading)] ?? `/${slug(section.heading)}`,
+      // Each top-level section is shown on the site page named after it.
+      path: `/${slug(section.heading)}`,
       title: section.heading,
       summary: outline.length ? outline.join("; ") : section.heading,
       text: section.part.trim(),
