@@ -84,6 +84,17 @@ describe("streamAnswer", () => {
     expect(cooldowns.get("fake/b")).toBeLessThan(now + 60_000);
   });
 
+  it("does not cool down a model that rejected the request", async () => {
+    const answer = await streamAnswer(
+      [failing("a", 400), answering("b", "From b")],
+      env,
+      "sys",
+      messages,
+    );
+    expect(await read(answer)).toBe("From b");
+    expect(cooldowns.has("fake/a")).toBe(false);
+  });
+
   it("skips models that are cooling down", async () => {
     const first = answering("a", "never");
     cooldowns.set("fake/a", Date.now() + 60_000);

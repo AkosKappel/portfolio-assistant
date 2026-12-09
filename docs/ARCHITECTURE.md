@@ -58,7 +58,7 @@ On 2026-11-25, Gemma answered 33 of 34 eval cases from picked pages (97 %), the 
 | 20 s passed since the first attempt                  | No new attempts                                                                                                                   |
 | Every model failed or was skipped                    | 503 "The assistant is busy, please try again in a minute"                                                                         |
 
-A model that failed cools down and is skipped until then: after a 429 for its `Retry-After` (60 s when missing, at most 10 minutes), after anything else for 30 s. The cooldowns are an in-memory map per Worker isolate, so they are best effort: another isolate may still try a cooling model once.
+A model that failed cools down and is skipped until then: after a 429 for its `Retry-After` (60 s when missing, at most 10 minutes), after a 5xx, a timeout or a network error for 30 s. Other 4xx errors (a content filter rejecting a message, say) cause no cooldown, so a visitor cannot switch models off with crafted messages. The cooldowns are an in-memory map per Worker isolate, so they are best effort: another isolate may still try a cooling model once.
 
 ## The chat in the portfolio
 

@@ -203,11 +203,20 @@ export const cooldowns = new Map<string, number>();
 
 export const key = (model: Pick<Model, "provider" | "model">) => `${model.provider}/${model.model}`;
 
+/**
+ * How long to skip a model after it failed. A rejected request (a 400 from a content filter, say)
+ * says nothing about the model's health, and cooling down on it would let a visitor switch models
+ * off with crafted messages, so only quota, server, timeout and network failures count.
+ */
 function cooldownSeconds(cause: unknown) {
-  if (cause instanceof ProviderError && cause.status === 429) {
-    return Math.min(cause.retryAfterSeconds ?? 60, 600);
-  }
-  return 30;
+  if (!(cause instanceof ProviderError)) return 30;
+  if (cause.status === 429) return Math.min(cause.retryAfterSeconds ?? 60, 600);
+  return cause.status >= 500 ? 30 : 0;
+}
+
+function coolDown(model: Pick<Model, "provider" | "model">, cause: unknown) {
+  const seconds = cooldownSeconds(cause);
+  if (seconds > 0) cooldowns.set(key(model), Date.now() + seconds * 1000);
 }
 
 /**
@@ -252,7 +261,7 @@ export async function streamAnswer(
       clearTimeout(timer);
       controller.abort();
       reader?.cancel().catch(() => {});
-      cooldowns.set(key(model), Date.now() + cooldownSeconds(cause) * 1000);
+      coolDown(model, cause);
       console.error({ event: "model_failed", ...describe(model), reason: reason(cause) });
     }
   }
@@ -331,7 +340,7 @@ export async function pickPages(
       });
       return { paths: chosen, picker: key(picker) };
     } catch (cause) {
-      cooldowns.set(key(picker), Date.now() + cooldownSeconds(cause) * 1000);
+      coolDown(picker, cause);
       console.error({ event: "pick_failed", ...describe(picker), reason: reason(cause) });
     }
   }
