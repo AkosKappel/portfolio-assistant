@@ -6,6 +6,7 @@ import {
   bodyTooLarge,
   clientIp,
   corsHeaders,
+  readBody,
   TurnstileUnavailable,
   verifyTurnstile,
 } from "./guard";
@@ -32,7 +33,9 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
 
   let chat: ReturnType<typeof parseChatRequest>;
   try {
-    chat = parseChatRequest(await request.json());
+    const body = await readBody(request);
+    if (body === undefined) return fail("Request is too large", 413);
+    chat = parseChatRequest(JSON.parse(body));
   } catch (cause) {
     if (cause instanceof InvalidRequest) return fail(cause.message, 400);
     return fail("Body must be valid JSON", 400);
@@ -89,6 +92,14 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
 
 const RATED_MODELS = new Set(MODELS.map(key));
 
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** A thumbs up or down on one answer. Only the model and the rating are logged. */
 async function handleFeedback(request: Request, env: Env, cors: Record<string, string>) {
   const fail = (message: string, status: number) => error(message, status, cors);
@@ -99,10 +110,9 @@ async function handleFeedback(request: Request, env: Env, cors: Record<string, s
   });
   if (!withinLimit) return fail("Too many ratings, please wait a minute", 429);
 
-  const { model, rating } = ((await request.json().catch(() => null)) ?? {}) as Record<
-    string,
-    unknown
-  >;
+  const body = await readBody(request);
+  if (body === undefined) return fail("Request is too large", 413);
+  const { model, rating } = (parseJson(body) ?? {}) as Record<string, unknown>;
   if (
     typeof model !== "string" ||
     !RATED_MODELS.has(model) ||

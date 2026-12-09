@@ -23,10 +23,10 @@ The Worker is stateless apart from in-memory cooldowns. It has no database and s
 
 1. **Guard** ([src/guard.ts](../src/guard.ts)), cheapest check first, so a rejected request never costs a Turnstile check or any model quota:
    1. The `Origin` header must be on `ALLOWED_ORIGINS`, or the answer is 403. Requests without one (curl, scripts) are rejected too.
-   2. A body over 32 KB gets a 413.
+   2. A body over 32 KB gets a 413. `Content-Length` is checked first, and the bytes are counted again while reading, so a chunked body without that header is capped too.
    3. At most 5 requests a minute per IP (`CF-Connecting-IP`) through the `CHAT_RATE_LIMITER` binding, or a 429 with `Retry-After: 60`.
    4. The JSON body is validated ([src/chat.ts](../src/chat.ts) `parseChatRequest`): anything invalid gets a 400.
-   5. The Turnstile token is verified with Cloudflare's siteverify API, together with the visitor's IP. A rejected token gets a 403. If siteverify cannot be reached, the answer is a 503: the check fails closed rather than letting requests through.
+   5. The Turnstile token is verified with Cloudflare's siteverify API, together with the visitor's IP. A rejected token gets a 403. If siteverify cannot be reached, the answer is a 503: the check fails closed rather than letting requests through. The token must also have been solved on a host in `ALLOWED_ORIGINS`, so a token from another site that embeds the widget key does not count (skipped for Cloudflare's test secret, which reports a placeholder host).
 2. **Load the knowledge** from `KNOWLEDGE_URL` ([src/chat.ts](../src/chat.ts) `loadKnowledge`). Cloudflare caches the response for an hour, so most requests never reach the portfolio. If it fails, the answer is a 503.
 3. **Check the earlier answers** ([src/signature.ts](../src/signature.ts) `keepSignedAnswers`): the browser sends the conversation back, so it could carry fake answers that steer the model into false claims about Ákos. Every answer is signed when it is sent (step 7), and an answer in the history without a valid signature is left out. It is dropped rather than rejected, so chats saved before signing still work.
 4. **Pick the pages** ([src/context.ts](../src/context.ts) `prepareAnswer`, see Page picking): a small function call chooses which pages of the knowledge the question needs.

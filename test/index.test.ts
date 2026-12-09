@@ -47,7 +47,7 @@ const sse = (...parts: string[]) =>
 function mockUpstream(
   provider: () => Response,
   knowledge = () => new Response("Works at IGT."),
-  turnstile = () => Response.json({ success: true }),
+  turnstile = () => Response.json({ success: true, hostname: "akoskappel.dev" }),
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     if (String(input) === TURNSTILE_URL) return turnstile();
@@ -233,6 +233,33 @@ describe("POST /chat", () => {
   it("returns 413 for an oversized body", async () => {
     const response = await chat({ messages }, { origin: ORIGIN, "content-length": "40000" });
     expect(response.status).toBe(413);
+  });
+
+  it("returns 413 for a chunked body over the limit, without a Content-Length", async () => {
+    mockUpstream(() => new Response(sse("never")));
+    const chunk = new TextEncoder().encode(" ".repeat(8 * 1024));
+    const body = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 5; i++) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    const response = await call("/chat", {
+      method: "POST",
+      headers: { origin: ORIGIN, "cf-connecting-ip": "203.0.113.7" },
+      body,
+      duplex: "half",
+    } as RequestInit);
+    expect(response.status).toBe(413);
+  });
+
+  it("returns 403 for a Turnstile token solved on another site", async () => {
+    mockUpstream(
+      () => new Response(sse("never")),
+      undefined,
+      () => Response.json({ success: true, hostname: "evil.example" }),
+    );
+    expect((await chat({ messages })).status).toBe(403);
   });
 
   it("returns 403 when Turnstile rejects the token, without asking a model", async () => {
