@@ -10,3 +10,6 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # long random string, e.g. `openssl rand -base64 32`; changing it only drops older answers from
 # the context of chats in progress.
 ANSWER_SIGNING_KEY=local-signing-key
+# Overrides the production value in wrangler.jsonc, so the portfolio's dev server may call the
+# local Worker.
+ALLOWED_ORIGINS=https://akoskappel.dev,http://localhost:3000
