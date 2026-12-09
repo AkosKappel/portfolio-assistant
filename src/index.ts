@@ -1,5 +1,5 @@
 import history from "../evals/history.json";
-import { InvalidRequest, loadKnowledge, parseChatRequest } from "./chat";
+import { InvalidRequest, loadKnowledge, loadPage, parseChatRequest } from "./chat";
 import { prepareAnswer, sourcesHeader } from "./context";
 import {
   allowedOrigin,
@@ -67,6 +67,7 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
     { ...chat, messages },
     env,
     PAGE_PICKERS,
+    loadPage(env.KNOWLEDGE_URL),
   );
   const answer = await streamAnswer(MODELS, env, system, messages);
   if (!answer) return fail("The assistant is busy, please try again in a minute", 503);

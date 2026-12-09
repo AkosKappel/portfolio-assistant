@@ -64,6 +64,16 @@
     "includes": [["money", "budget", "financ"], ["TanStack", "React"]]
   },
   {
+    "id": "budgetmaster-database",
+    "question": "Why did BudgetMaster move from MongoDB to PostgreSQL?",
+    "includes": ["PostgreSQL", ["Drizzle", "constraint", "aggregate", "typed"]]
+  },
+  {
+    "id": "case-study-performance",
+    "question": "How did he find and fix the slow pages in Core3?",
+    "includes": [["flame graph", "profil"], ["batch", "cach"]]
+  },
+  {
     "id": "live-demo",
     "question": "Where can I try Feast Finder?",
     "includes": ["feastfinder\\.akoskappel\\.dev"]

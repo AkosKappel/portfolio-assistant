@@ -17,6 +17,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { getPlatformProxy } from "wrangler";
+import { loadPage } from "../src/chat";
 import { prepareAnswer } from "../src/context";
 import { cooldowns, key, MODELS, type Model, PAGE_PICKERS, ProviderError } from "../src/models";
 import { sseToText } from "../src/stream";
@@ -111,8 +112,11 @@ function summarize(model: Model, results: Result[]) {
 
 const { env, dispose } = await getPlatformProxy<Env>({ envFiles: [".dev.vars"] });
 try {
-  const knowledge = await loadKnowledge(args.knowledge ?? env.KNOWLEDGE_URL);
+  const source = args.knowledge ?? env.KNOWLEDGE_URL;
+  const knowledge = await loadKnowledge(source);
   const pickers = args.full ? [] : PAGE_PICKERS;
+  // Full pages come from the same site as the knowledge; a knowledge file has none.
+  const pageLoader = URL.canParse(source) ? loadPage(source) : undefined;
   const systems = new Map<string, string>();
   let picked = 0;
   for (const evalCase of cases) {
@@ -129,6 +133,7 @@ try {
       },
       env,
       pickers,
+      pageLoader,
     );
     systems.set(evalCase.id, system);
     if (sources.length) picked++;

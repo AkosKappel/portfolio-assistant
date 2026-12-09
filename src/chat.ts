@@ -162,3 +162,7 @@ export async function loadKnowledge(url: string): Promise<string> {
   if (!response.ok) throw new Error(`Knowledge fetch failed with ${response.status}`);
   return response.text();
 }
+
+/** The full Markdown version of a portfolio page, served next to the knowledge file. */
+export const loadPage = (knowledgeUrl: string) => (path: string) =>
+  loadKnowledge(new URL(`${path}.md`, knowledgeUrl).href);

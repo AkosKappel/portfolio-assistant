@@ -1,9 +1,14 @@
 // The knowledge file split into the site's pages, so a model can pick the ones a question needs
 // (tool calling) instead of reading the whole file with every question.
 
-export type Page = { path: string; title: string; summary: string; text: string };
+/**
+ * `text` is the page as the knowledge file has it. A `detailed` page (a project or a work case
+ * study) also has a full Markdown version on the portfolio at its path plus ".md".
+ */
+export type Page = { path: string; title: string; summary: string; text: string; detailed?: true };
 
 const PROJECT_PAGE = /^Page: https?:\/\/[^/\s]+(\/projects\/[\w-]+)$/m;
+const CASE_STUDY_PAGE = /^Case study: https?:\/\/[^/\s]+(\/experience\/[\w-]+)$/m;
 
 const slug = (text: string) =>
   text
@@ -37,7 +42,7 @@ export function splitKnowledge(markdown: string): Page[] {
         const title = heading.replace(/\s*\(.*\)$/, "");
         const summary = body.split("\n")[0].split(/(?<=\.)\s/)[0];
         const stack = body.match(/^Stack: (.+)$/m)?.[1];
-        return [{ path, title, summary, stack, text: part.trim() }];
+        return [{ path, title, summary, stack, text: part.trim(), detailed: true as const }];
       });
       pages.push(
         {
@@ -63,6 +68,15 @@ export function splitKnowledge(markdown: string): Page[] {
       summary: outline.length ? outline.join("; ") : section.heading,
       text: section.part.trim(),
     });
+    // Work projects with a case study also become pages of their own, like projects.
+    if (slug(section.heading) === "experience") {
+      for (const { heading, body, part } of blocks(section.body, 4)) {
+        const path = body.match(CASE_STUDY_PAGE)?.[1];
+        if (!path) continue;
+        const summary = body.split("\n")[0];
+        pages.push({ path, title: heading, summary, text: part.trim(), detailed: true });
+      }
+    }
   }
   return pages;
 }
@@ -74,9 +88,9 @@ export const introduction = (markdown: string) => markdown.split(/^## /m)[0].tri
 export const tableOfContents = (pages: Page[]) =>
   pages.map((page) => `${page.path}: ${page.title}. ${page.summary}`).join("\n");
 
-/** The text of the chosen pages, in the order of the knowledge file. */
-export const pagesText = (pages: Page[], paths: Set<string>) =>
+/** The text of the chosen pages, in the order of the knowledge file, in full where loaded. */
+export const pagesText = (pages: Page[], paths: Set<string>, full = new Map<string, string>()) =>
   pages
     .filter((page) => paths.has(page.path))
-    .map((page) => page.text)
+    .map((page) => full.get(page.path)?.trim() ?? page.text)
     .join("\n\n");

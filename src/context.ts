@@ -4,6 +4,38 @@ import { introduction, type Page, pagesText, splitKnowledge, tableOfContents } f
 
 export type Source = Pick<Page, "path" | "title">;
 export type Prepared = { system: string; sources: Source[] };
+/** Loads the full Markdown version of a detailed page, e.g. `/projects/skysense`. */
+export type PageLoader = (path: string) => Promise<string>;
+
+// The picked pages may grow to the size of the whole knowledge file, which the portfolio keeps
+// within Groq's free-tier limit of about 8,000 tokens a minute.
+const PAGES_BUDGET = 20_500;
+
+/**
+ * Loads the full version of the picked detailed pages, in the order of the knowledge file,
+ * while the pages still fit the budget. A page that fails to load or does not fit keeps its
+ * short version from the knowledge file.
+ */
+async function loadFullPages(picked: Page[], load: PageLoader) {
+  const detailed = picked.filter((page) => page.detailed);
+  const loaded = await Promise.all(
+    detailed.map((page) =>
+      load(page.path).catch((cause) => {
+        console.error({ event: "page_failed", path: page.path, message: String(cause) });
+        return undefined;
+      }),
+    ),
+  );
+  let size = picked.reduce((total, page) => total + page.text.length, 0);
+  const full = new Map<string, string>();
+  detailed.forEach((page, index) => {
+    const text = loaded[index];
+    if (!text || size - page.text.length + text.length > PAGES_BUDGET) return;
+    size += text.length - page.text.length;
+    full.set(page.path, text);
+  });
+  return full;
+}
 
 function pickerPrompt(toc: string, page?: string) {
   const where = page ? `\nThe visitor is reading the page ${page}.\n` : "";
@@ -27,6 +59,7 @@ export async function prepareAnswer(
   chat: Pick<ChatRequest, "messages" | "locale" | "mode" | "page">,
   env: Env,
   pickers: PagePicker[],
+  loadPage?: PageLoader,
 ): Promise<Prepared> {
   if (chat.mode === "recruiter") {
     return { system: buildRecruiterPrompt(knowledge, chat.locale), sources: [] };
@@ -52,7 +85,13 @@ export async function prepareAnswer(
     ? [...picked.paths, "/experience"]
     : picked.paths;
   const paths = new Set(current ? [current.path, ...chosen] : chosen);
-  const text = `${introduction(knowledge)}\n\n${pagesText(pages, paths)}`;
+  const full = loadPage
+    ? await loadFullPages(
+        pages.filter((p) => paths.has(p.path)),
+        loadPage,
+      )
+    : undefined;
+  const text = `${introduction(knowledge)}\n\n${pagesText(pages, paths, full)}`;
   return {
     system: buildSystemPrompt(text, chat.locale, { picked: true, page }),
     sources: pages

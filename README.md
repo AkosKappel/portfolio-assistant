@@ -11,7 +11,7 @@ The "Ask about me" chat on [akoskappel.dev](https://akoskappel.dev). Visitors an
 ## What it does
 
 - **Answers from the site, not from memory.** The portfolio publishes `/llms-full.txt`, generated from the same content as its pages, so answers never drift from the site. When something is not there, it says so instead of guessing.
-- **Picks its sources.** Before answering, a fast model chooses the 1 to 4 pages a question needs through function calling. The answer is written from those pages and names them as sources.
+- **Picks its sources.** Before answering, a fast model chooses the 1 to 4 pages a question needs through function calling. The answer is written from those pages, in full for projects and work case studies (the portfolio serves each as Markdown), and names them as sources.
 - **Stays up on free tiers.** Five free models from Groq, Workers AI, Google AI Studio and OpenRouter are tried in order. A model that is rate-limited, slow or breaks off mid-stream is skipped and cools down. No account has a payment method, so nothing can be billed.
 - **Recruiter mode.** Paste a job description and it compares the posting with the whole portfolio: what matches, what is related, and what the portfolio does not show, each match linked to a job or project.
 - **Five languages:** English, German, Slovak, Czech and Hungarian.

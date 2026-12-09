@@ -17,6 +17,12 @@ const KNOWLEDGE = `# Ákos Kappel
 
 Builds Core3.
 
+#### Core3
+
+Business platform for projects and HR.
+
+Case study: https://akoskappel.dev/experience/core3
+
 ## Projects
 
 ### SkySense (2025, personal)
@@ -44,23 +50,31 @@ afterEach(() => {
 });
 
 describe("splitKnowledge", () => {
-  it("makes a page per section and per project, plus a project list", () => {
+  it("makes a page per section, case study and project, plus a project list", () => {
     const pages = splitKnowledge(KNOWLEDGE);
     expect(pages.map((p) => p.path)).toEqual([
       "/contact",
       "/experience",
+      "/experience/core3",
       "/projects",
       "/projects/skysense",
       "/projects/pokedex",
     ]);
-    expect(pages[3]).toMatchObject({
+    expect(pages[2]).toMatchObject({
+      title: "Core3",
+      summary: "Business platform for projects and HR.",
+      detailed: true,
+    });
+    expect(pages[4]).toMatchObject({
       title: "SkySense",
       summary: "Weather that answers questions.",
+      detailed: true,
     });
-    expect(pages[2].text).toContain(
+    expect(pages[1].detailed).toBeUndefined();
+    expect(pages[3].text).toContain(
       "- SkySense: Weather that answers questions. Stack: SvelteKit.",
     );
-    expect(pages[2].text).toContain("- Pokédex: A Pokémon browser.");
+    expect(pages[3].text).toContain("- Pokédex: A Pokémon browser.");
     expect(pages[0].summary).toBe("Contact form");
     expect(tableOfContents(pages)).toContain(
       "/experience: Experience. Full-Stack Software Engineer, IGT Systems",
@@ -89,7 +103,14 @@ describe("prepareAnswer", () => {
     expect(system).not.toContain("Weather that answers questions.");
     expect(sources).toEqual([{ path: "/experience", title: "Experience" }]);
     expect(pick.mock.calls[0][1]).toMatchObject({
-      paths: ["/contact", "/experience", "/projects", "/projects/skysense", "/projects/pokedex"],
+      paths: [
+        "/contact",
+        "/experience",
+        "/experience/core3",
+        "/projects",
+        "/projects/skysense",
+        "/projects/pokedex",
+      ],
     });
   });
 
@@ -103,6 +124,46 @@ describe("prepareAnswer", () => {
     );
     expect(system).toContain("Builds Core3.");
     expect(sources.map((s) => s.path)).toEqual(["/experience", "/projects"]);
+  });
+
+  it("loads the full version of picked projects and case studies", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const load = vi.fn(async (path: string) => `# Full ${path}\n\nEvery decision.`);
+    const { system, sources } = await prepareAnswer(
+      KNOWLEDGE,
+      { messages: [user("Why SvelteKit?")], locale: "en", mode: "chat", page: "/experience/core3" },
+      env,
+      [picker(async () => ["/projects/skysense", "/contact"])],
+      load,
+    );
+    expect(load.mock.calls.map(([path]) => path)).toEqual([
+      "/experience/core3",
+      "/projects/skysense",
+    ]);
+    expect(system).toContain("# Full /projects/skysense");
+    expect(system).toContain("# Full /experience/core3");
+    expect(system).not.toContain("Weather that answers questions.");
+    expect(system).toContain("Contact form");
+    expect(sources.map((s) => s.path)).toEqual(["/contact", "/projects/skysense"]);
+  });
+
+  it("keeps the short version of a page that fails to load or does not fit", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const load = async (path: string) => {
+      if (path === "/projects/skysense") throw new Error("404");
+      return "x".repeat(30_000);
+    };
+    const { system } = await prepareAnswer(
+      KNOWLEDGE,
+      { messages: [user("Compare them")], locale: "en", mode: "chat" },
+      env,
+      [picker(async () => ["/projects/skysense", "/projects/pokedex"])],
+      load,
+    );
+    expect(system).toContain("Weather that answers questions.");
+    expect(system).toContain("A Pokémon browser.");
+    expect(system).not.toContain("xxxx");
   });
 
   it("falls back to the whole knowledge when no picker answers", async () => {
