@@ -11,6 +11,7 @@ import {
 } from "./guard";
 import { key, MODELS, PAGE_PICKERS, streamAnswer } from "./models";
 import openapi from "./openapi.json";
+import { keepSignedAnswers, signStream } from "./signature";
 
 const error = (message: string, status: number, headers: Record<string, string> = {}) =>
   Response.json({ error: message }, { status, headers });
@@ -55,14 +56,25 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
     return fail("The assistant is unavailable right now", 503);
   }
 
+  const messages = await keepSignedAnswers(chat.messages, env.ANSWER_SIGNING_KEY);
+
   // Prompts and answers are never logged, only which model answered or failed and how.
-  const { system, sources } = await prepareAnswer(knowledge, chat, env, PAGE_PICKERS);
-  const answer = await streamAnswer(MODELS, env, system, chat.messages);
+  const { system, sources } = await prepareAnswer(
+    knowledge,
+    { ...chat, messages },
+    env,
+    PAGE_PICKERS,
+  );
+  const answer = await streamAnswer(MODELS, env, system, messages);
   if (!answer) return fail("The assistant is busy, please try again in a minute", 503);
 
   // Compression would buffer the stream and deliver the whole answer at once, and
   // `no-transform` turns it off on Cloudflare's edge. `wrangler dev` compresses anyway.
-  return new Response(answer.body, {
+  const body = answer.body
+    .pipeThrough(new TextDecoderStream())
+    .pipeThrough(signStream(env.ANSWER_SIGNING_KEY))
+    .pipeThrough(new TextEncoderStream());
+  return new Response(body, {
     headers: {
       ...cors,
       // Lets the visitor rate the answer; the rating names the model, never the text.

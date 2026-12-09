@@ -71,7 +71,7 @@
             "content": {
               "text/plain": {
                 "schema": { "type": "string" },
-                "description": "Markdown. The last line may suggest follow-up questions, starting with `>>` and separated by `|`.",
+                "description": "Markdown. The last line may suggest follow-up questions, starting with `>>` and separated by `|`. A complete answer ends with the separator U+001E and its signature (HMAC-SHA-256, base64url): send it back as `signature` with the answer.",
                 "example": "<the answer in Markdown>\n>> What did he build there? | Which languages does he use?"
               }
             }
@@ -180,6 +180,11 @@
             "type": "string",
             "minLength": 1,
             "description": "At most 1,000 characters (5,000 in recruiter mode)"
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[\\w-]{43}$",
+            "description": "For answers: the signature that came with the answer. Answers without a valid one are left out of the conversation the model sees."
           }
         },
         "required": ["role", "content"]

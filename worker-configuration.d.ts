@@ -10,6 +10,7 @@ interface __BaseEnv_Env {
 	GEMINI_API_KEY: string;
 	OPENROUTER_API_KEY: string;
 	TURNSTILE_SECRET_KEY: string;
+	ANSWER_SIGNING_KEY: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -22,7 +23,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "KNOWLEDGE_URL" | "ALLOWED_ORIGINS" | "GROQ_API_KEY" | "GEMINI_API_KEY" | "OPENROUTER_API_KEY" | "TURNSTILE_SECRET_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "KNOWLEDGE_URL" | "ALLOWED_ORIGINS" | "GROQ_API_KEY" | "GEMINI_API_KEY" | "OPENROUTER_API_KEY" | "TURNSTILE_SECRET_KEY" | "ANSWER_SIGNING_KEY">> {}
 }
 declare module "*.txt" {
 	const value: string;

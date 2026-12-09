@@ -1,3 +1,5 @@
+import type { SignedMessage } from "./signature";
+
 export const LOCALES = {
   en: "English",
   de: "German",
@@ -11,7 +13,8 @@ export type ChatMessage = { role: "user" | "assistant"; content: string };
 /** "recruiter": the only message is a job description to compare with the portfolio. */
 export type Mode = "chat" | "recruiter";
 export type ChatRequest = {
-  messages: ChatMessage[];
+  /** Answers keep their signature until `keepSignedAnswers` checks it. */
+  messages: SignedMessage[];
   locale: Locale;
   turnstileToken: string;
   mode: Mode;
@@ -24,6 +27,8 @@ const LIMITS: Record<Mode, { messages: number; chars: number; total: number }> =
   chat: { messages: 10, chars: 1000, total: 6000 },
   recruiter: { messages: 1, chars: 5000, total: 5000 },
 };
+// An HMAC-SHA-256 in base64url.
+const SIGNATURE = /^[\w-]{43}$/;
 const PAGE_PATH = /^\/[\w\-/]{0,200}$/;
 // Turnstile tokens are at most 2,048 characters.
 const MAX_TOKEN_CHARS = 2048;
@@ -61,8 +66,8 @@ export function parseChatRequest(body: unknown): ChatRequest {
   }
 
   let total = 0;
-  const parsed = messages.map((message: unknown): ChatMessage => {
-    const { role, content } = (message ?? {}) as Record<string, unknown>;
+  const parsed = messages.map((message: unknown): SignedMessage => {
+    const { role, content, signature } = (message ?? {}) as Record<string, unknown>;
     if (role !== "user" && role !== "assistant") throw new InvalidRequest("Invalid message role");
     if (typeof content !== "string" || content.trim() === "") {
       throw new InvalidRequest("Message content must be a non-empty string");
@@ -71,6 +76,10 @@ export function parseChatRequest(body: unknown): ChatRequest {
       throw new InvalidRequest(`Messages are limited to ${limits.chars} characters`);
     }
     total += content.length;
+    // Checked against the answer later (keepSignedAnswers); here only its shape.
+    if (role === "assistant" && typeof signature === "string" && SIGNATURE.test(signature)) {
+      return { role, content, signature };
+    }
     return { role, content };
   });
 

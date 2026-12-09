@@ -6,3 +6,7 @@ OPENROUTER_API_KEY=
 # Cloudflare's test secret that accepts every token. In production, the secret of the Turnstile
 # widget for akoskappel.dev.
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Signs each answer, so the conversation the browser sends back cannot carry fake answers. Any
+# long random string, e.g. `openssl rand -base64 32`; changing it only drops older answers from
+# the context of chats in progress.
+ANSWER_SIGNING_KEY=local-signing-key
