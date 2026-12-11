@@ -17,6 +17,6 @@
   // `.dev.vars` adds the local portfolio (http://localhost:3000) for `wrangler dev`.
   "vars": {
     "KNOWLEDGE_URL": "https://akoskappel.dev/llms-full.txt",
-    "ALLOWED_ORIGINS": "https://akoskappel.dev"
+    "ALLOWED_ORIGINS": "https://akoskappel.dev,https://preview.akoskappel.dev"
   }
 }
