@@ -7,12 +7,19 @@ const MAX_OUTPUT_TOKENS = 1000;
 const FIRST_TEXT_TIMEOUT_MS = 8000;
 // No new attempt starts after this, so a visitor never waits on every model timing out in turn.
 const TOTAL_DEADLINE_MS = 20_000;
+// English averages about four characters per token; the estimate only decides which models to skip.
+const CHARS_PER_TOKEN = 4;
 
 type Request = { system: string; messages: ChatMessage[]; signal: AbortSignal };
 
 export type Model = {
   provider: string;
   model: string;
+  /**
+   * The largest prompt, in estimated tokens, the model's free tier accepts in one request. A
+   * bigger prompt skips the model instead of spending a request on a certain rejection.
+   */
+  maxInputTokens?: number;
   /** Starts a streaming completion and returns the provider's SSE body. */
   open: (env: Env, request: Request) => Promise<ReadableStream<Uint8Array>>;
 };
@@ -69,10 +76,12 @@ function openAiCompatible(
   provider: Provider,
   model: string,
   extra: Record<string, unknown> = {},
+  maxInputTokens?: number,
 ): Model {
   return {
     provider: provider.provider,
     model,
+    maxInputTokens,
     async open(env, { system, messages, signal }) {
       const response = await post(
         provider,
@@ -182,8 +191,13 @@ function openAiCompatiblePicker(
  * must end in `:free`.
  */
 export const MODELS: Model[] = [
-  // 97 % in the evals, fastest.
-  openAiCompatible(GROQ, "openai/gpt-oss-120b", { reasoning_effort: "low" }),
+  // 97 % in the evals, fastest. Its free tier allows 8,000 tokens a minute, answer included.
+  openAiCompatible(
+    GROQ,
+    "openai/gpt-oss-120b",
+    { reasoning_effort: "low" },
+    8000 - MAX_OUTPUT_TOKENS,
+  ),
   // 100 %, about 230 questions a day. Gemma reasons by default, which took 14 s to first text.
   workersAi("@cf/google/gemma-4-26b-a4b-it", { chat_template_kwargs: { enable_thinking: false } }),
   // 93 %, but drops about one stream in five before the answer is complete.
@@ -232,9 +246,14 @@ export async function streamAnswer(
 ): Promise<{ body: ReadableStream<Uint8Array>; model: string } | undefined> {
   const started = Date.now();
   let attempts = 0;
+  const tokens = estimateTokens(system, messages);
 
   for (const model of models) {
     if ((cooldowns.get(key(model)) ?? 0) > Date.now()) continue;
+    if (model.maxInputTokens && tokens > model.maxInputTokens) {
+      console.log({ event: "model_skipped", ...describe(model), reason: `${tokens} tokens` });
+      continue;
+    }
     if (Date.now() - started > TOTAL_DEADLINE_MS) break;
     attempts++;
 
@@ -269,6 +288,11 @@ export async function streamAnswer(
   console.error({ event: "all_models_failed", attempts, ms: Date.now() - started });
   return undefined;
 }
+
+export const estimateTokens = (system: string, messages: ChatMessage[]) =>
+  Math.ceil(
+    (system.length + messages.reduce((total, m) => total + m.content.length, 0)) / CHARS_PER_TOKEN,
+  );
 
 function continueStream(
   first: Uint8Array,

@@ -154,6 +154,8 @@ Why this order:
 
 One question costs about 5,000 input tokens (the knowledge is about 4,500) plus the answer. Groq's per-minute token limit allows roughly one question a minute, so bursts move on to Workers AI.
 
+A model can declare `maxInputTokens`, the largest prompt its free tier takes in one request. `streamAnswer` estimates the prompt at four characters per token and skips a model it would not fit, instead of spending a request on a certain rejection. Only Groq `gpt-oss-120b` declares one (7,000: its 8,000 tokens a minute minus the 1,000 answer tokens). The picked pages are kept within that limit (`PAGES_BUDGET` in `src/context.ts`), so most answers still come from Groq; the whole knowledge (recruiter mode, or when no picker answers) moves on to Workers AI once it outgrows it.
+
 Models tried and left out on 2026-11-25:
 
 - `gemini-3.5-flash` and `gemini-3.1-flash-lite`: 8 to 40 s to first text on the free tier.
@@ -175,7 +177,7 @@ The portfolio generates two files from its typed content in `src/content/` ([por
 Rules enforced by the portfolio's tests:
 
 - English only. The model answers in the visitor's language.
-- At most 20,000 characters (about 5,000 tokens), to fit the free tiers' per-minute limits.
+- At most 40,000 characters (about 10,000 tokens). When the whole file plus the rules and the conversation passes about 28,000 characters (a long job description in recruiter mode already comes close), Groq is skipped and the answer comes from Workers AI, whose daily neurons shrink with every extra token. Past the cap, tools that load single pages (see PLAN.md) are the next step.
 - No e-mail address or phone number. The site keeps the e-mail out of its bundles against scrapers, so the assistant points visitors to the contact page instead.
 
 A portfolio deploy reaches the assistant within an hour (the cache time), without redeploying the Worker.

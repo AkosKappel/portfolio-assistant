@@ -103,6 +103,24 @@ describe("streamAnswer", () => {
     expect(first.open).not.toHaveBeenCalled();
   });
 
+  it("skips models whose input limit the prompt exceeds", async () => {
+    const small = { ...answering("a", "never"), maxInputTokens: 10 };
+    const answer = await streamAnswer(
+      [small, answering("b", "From b")],
+      env,
+      "x".repeat(41),
+      messages,
+    );
+    expect(await read(answer)).toBe("From b");
+    expect(small.open).not.toHaveBeenCalled();
+  });
+
+  it("uses a model with an input limit when the prompt fits", async () => {
+    const roomy = { ...answering("a", "From a"), maxInputTokens: 10 };
+    const answer = await streamAnswer([roomy], env, "x".repeat(30), messages);
+    expect(await read(answer)).toBe("From a");
+  });
+
   it("falls back when a model sends no text in time", async () => {
     vi.useFakeTimers();
     const pending = streamAnswer(

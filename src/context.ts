@@ -7,8 +7,8 @@ export type Prepared = { system: string; sources: Source[] };
 /** Loads the full Markdown version of a detailed page, e.g. `/projects/skysense`. */
 export type PageLoader = (path: string) => Promise<string>;
 
-// The picked pages may grow to the size of the whole knowledge file, which the portfolio keeps
-// within Groq's free-tier limit of about 8,000 tokens a minute.
+// Keeps the picked pages small enough for the first model, Groq's gpt-oss-120b, so most answers
+// come from the fastest model. Larger prompts (recruiter mode, no picker) skip it in streamAnswer.
 const PAGES_BUDGET = 20_500;
 
 /**
