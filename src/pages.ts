@@ -8,7 +8,9 @@
 export type Page = { path: string; title: string; summary: string; text: string; detailed?: true };
 
 const PROJECT_PAGE = /^Page: https?:\/\/[^/\s]+(\/projects\/[\w-]+)$/m;
-const CASE_STUDY_PAGE = /^Case study: https?:\/\/[^/\s]+(\/experience\/[\w-]+)$/m;
+// Case studies moved from /experience/<id> to /projects/<id>; the old path still matches until
+// every deployed portfolio links the new one.
+const CASE_STUDY_PAGE = /^Case study: https?:\/\/[^/\s]+(\/(?:projects|experience)\/[\w-]+)$/m;
 
 const slug = (text: string) =>
   text

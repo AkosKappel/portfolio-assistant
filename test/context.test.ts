@@ -21,7 +21,7 @@ Builds Core3.
 
 Business platform for projects and HR.
 
-Case study: https://akoskappel.dev/experience/core3
+Case study: https://akoskappel.dev/projects/core3
 
 ## Projects
 
@@ -55,7 +55,7 @@ describe("splitKnowledge", () => {
     expect(pages.map((p) => p.path)).toEqual([
       "/contact",
       "/experience",
-      "/experience/core3",
+      "/projects/core3",
       "/projects",
       "/projects/skysense",
       "/projects/pokedex",
@@ -106,7 +106,7 @@ describe("prepareAnswer", () => {
       paths: [
         "/contact",
         "/experience",
-        "/experience/core3",
+        "/projects/core3",
         "/projects",
         "/projects/skysense",
         "/projects/pokedex",
@@ -131,17 +131,17 @@ describe("prepareAnswer", () => {
     const load = vi.fn(async (path: string) => `# Full ${path}\n\nEvery decision.`);
     const { system, sources } = await prepareAnswer(
       KNOWLEDGE,
-      { messages: [user("Why SvelteKit?")], locale: "en", mode: "chat", page: "/experience/core3" },
+      { messages: [user("Why SvelteKit?")], locale: "en", mode: "chat", page: "/projects/core3" },
       env,
       [picker(async () => ["/projects/skysense", "/contact"])],
       load,
     );
     expect(load.mock.calls.map(([path]) => path)).toEqual([
-      "/experience/core3",
+      "/projects/core3",
       "/projects/skysense",
     ]);
     expect(system).toContain("# Full /projects/skysense");
-    expect(system).toContain("# Full /experience/core3");
+    expect(system).toContain("# Full /projects/core3");
     expect(system).not.toContain("Weather that answers questions.");
     expect(system).toContain("Contact form");
     expect(sources.map((s) => s.path)).toEqual(["/contact", "/projects/skysense"]);
