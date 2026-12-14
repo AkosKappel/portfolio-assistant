@@ -121,16 +121,16 @@
         {
           "model": "groq/openai/gpt-oss-120b",
           "cases": 40,
-          "answered": 40,
-          "passed": 35,
-          "errors": 0,
-          "followUps": 39
+          "answered": 20,
+          "passed": 20,
+          "errors": 20,
+          "followUps": 19
         },
         {
           "model": "workers-ai/@cf/google/gemma-4-26b-a4b-it",
           "cases": 40,
           "answered": 40,
-          "passed": 36,
+          "passed": 39,
           "errors": 0,
           "followUps": 40
         },
@@ -138,28 +138,28 @@
           "model": "gemini/gemini-3.5-flash-lite",
           "cases": 40,
           "answered": 40,
-          "passed": 38,
+          "passed": 39,
           "errors": 0,
           "followUps": 40
         },
         {
           "model": "groq/qwen/qwen3.8-27b",
           "cases": 40,
-          "answered": 40,
-          "passed": 37,
-          "errors": 0,
-          "followUps": 38
+          "answered": 35,
+          "passed": 34,
+          "errors": 5,
+          "followUps": 33
         },
         {
           "model": "openrouter/nvidia/nemotron-3.5-lightning:free",
           "cases": 40,
-          "answered": 40,
-          "passed": 29,
-          "errors": 0,
-          "followUps": 23
+          "answered": 24,
+          "passed": 21,
+          "errors": 16,
+          "followUps": 14
         }
       ],
-      "pagesPicked": 26
+      "pagesPicked": 30
     }
   ]
 }
