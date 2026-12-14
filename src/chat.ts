@@ -129,6 +129,7 @@ ${knowledge.trim()}
 Rules:
 - Answer only from ${source}. If the answer is not there, say you don't know and suggest the contact page.
 - Keep answers short: a few sentences or a brief list, in plain text or simple Markdown. Never use tables, which the narrow chat window cannot show.
+- When asked what a project is, say what it does and name its main technologies. When asked where he used a technology, name every job and project that lists it.
 ${RULES}
 
 ${reply(locale)}`;

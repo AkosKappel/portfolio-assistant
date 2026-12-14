@@ -44,7 +44,7 @@ function pickerPrompt(toc: string, page?: string) {
 Pages:
 ${toc}
 ${where}
-For questions across projects (a technology, a kind of project), choose /projects, which lists every project with its stack, and /experience for his jobs. For greetings, thanks, off-topic or unclear messages, choose /about. For ways to reach him, spoken languages or availability, choose /contact.`;
+For a question about one project or case study, choose its own page, even when the question names a technology: only that page has its decisions and details. For questions across projects (a technology, a kind of project), choose /projects, which lists every project with its stack, and /experience for his jobs. For greetings, thanks, off-topic or unclear messages, choose /about. For ways to reach him, spoken languages or availability, choose /contact.`;
 }
 
 /**
