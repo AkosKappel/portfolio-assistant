@@ -142,7 +142,7 @@ All free tiers. No account has a payment method, so nothing can be billed. The o
 | 2   | Workers AI       | `@cf/google/gemma-4-26b-a4b-it`      | `chat_template_kwargs: { enable_thinking: false }` | 30/30, 100 %   | 0.4 s              | 10,000 neurons a day for the account, about 230 questions (about 43 neurons each) |
 | 3   | Google AI Studio | `gemini-3.5-flash-lite`              |                                                    | 28/30, 93 %    | 0.6 to 6 s         | Per project, not published. Prompts may be used to improve Google's products.     |
 | 4   | Groq             | `qwen/qwen3.8-27b`                   |                                                    | 15/15 answered | 0.7 to 1.4 s       | Smaller than model 1: it returned 429 for the other 15 questions after retries    |
-| 5   | OpenRouter       | `nvidia/nemotron-3.5-lightning:free` | `reasoning: { enabled: false }`                    | 21/30, 70 %    | 2 to 3.5 s         | 50 free requests a day (account without credits), 20 a minute                     |
+| 5   | OpenRouter       | `nvidia/nemotron-3.5-lightning:free` | `reasoning: { enabled: false }`                    | 33/40, 83 %    | 2 to 3.5 s         | 50 free requests a day (account without credits), 20 a minute                     |
 
 Why this order:
 
@@ -150,7 +150,7 @@ Why this order:
 - **Workers AI Gemma** passed everything and has the largest daily allowance, so it takes over when Groq's per-minute limit runs out.
 - **Gemini** answers well, but its free tier closed 2 of 10 streams mid-answer in a direct test, and both eval misses were such cut-off answers.
 - **Qwen** answered correctly, but its free quota ran out after 15 questions in a row.
-- **OpenRouter Nemotron** returned 7 empty answers out of 30 and missed a fact, so it is the last resort. On 2026-11-30 it returned 25 empty answers out of 34: its reasoning used up the token limit before any answer text, so reasoning is turned off.
+- **OpenRouter Nemotron** has the lowest pass rate and the smallest daily quota, so it is the last resort. The table shows the weekly run of 2026-12-21. On 2026-11-30 it returned 25 empty answers out of 34: its reasoning used up the token limit before any answer text, so reasoning is turned off. `effort: "low"` does not help: on 2026-12-22 it passed 10 of 40, with 29 empty answers.
 
 One question costs about 5,000 input tokens (the knowledge is about 4,500) plus the answer. Groq's per-minute token limit allows roughly one question a minute, so bursts move on to Workers AI.
 
