@@ -15,10 +15,10 @@
     "eval": "tsx evals/run.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "@biomejs/biome": "^2.6.11",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   }
 }
