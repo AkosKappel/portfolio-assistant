@@ -32,6 +32,15 @@ describe("parseChatRequest", () => {
     expect(parsed).toMatchObject({ mode: "recruiter", page: "/projects/skysense" });
   });
 
+  it("takes back its own long answers, up to the limit of the conversation", () => {
+    const answer = (chars: number) => ({ role: "assistant", content: "a".repeat(chars) });
+    const messages = [user("Compare"), answer(2500), user("And Kotlin?")];
+    expect(parseChatRequest(withToken({ messages })).messages).toEqual(messages);
+    expect(() =>
+      parseChatRequest(withToken({ messages: [user("Compare"), answer(6000), user("Why?")] })),
+    ).toThrow("Conversation is too long");
+  });
+
   it("drops unknown fields from messages", () => {
     const parsed = parseChatRequest(withToken({ messages: [{ ...user("Hi"), x: 1 }] }));
     expect(parsed.messages).toEqual([user("Hi")]);

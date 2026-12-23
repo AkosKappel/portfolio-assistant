@@ -3,6 +3,7 @@
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 // Cloudflare's test secret accepts every token and reports a placeholder hostname.
 const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
+const TURNSTILE_TIMEOUT_MS = 5000;
 // A conversation within the message limits is far smaller; anything bigger is not from the chat.
 export const MAX_BODY_BYTES = 32 * 1024;
 
@@ -79,6 +80,7 @@ export async function verifyTurnstile(token: string, ip: string, env: Env): Prom
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token, remoteip: ip }),
+      signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
     });
   } catch (cause) {
     throw new TurnstileUnavailable(String(cause));

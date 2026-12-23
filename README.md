@@ -78,7 +78,7 @@ The Worker deploys from CI on every push to `main`.
 
 The full reference, with every field, limit and status code, is the OpenAPI spec at [`/openapi.json`](https://ai.akoskappel.dev/openapi.json), shown with Swagger UI at [`/docs`](https://ai.akoskappel.dev/docs).
 
-Limits: up to 10 messages, 1,000 characters each and 6,000 in total (one job description of up to 5,000 characters in recruiter mode). Errors are JSON `{ "error": "..." }`. Every status code is listed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api).
+Limits: up to 10 messages, 1,000 characters for each of the visitor's and 6,000 in total (one job description of up to 5,000 characters in recruiter mode). Errors are JSON `{ "error": "..." }`. Every status code is listed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api).
 
 ## License
 

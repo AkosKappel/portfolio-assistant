@@ -23,6 +23,8 @@ export type ChatRequest = {
 };
 
 // A job description is longer than a chat message, so recruiter mode takes one long message.
+// `chars` applies to the visitor's messages: the assistant's own answers run longer, and the browser
+// sends them back whole, since a shortened one would no longer match its signature.
 const LIMITS: Record<Mode, { messages: number; chars: number; total: number }> = {
   chat: { messages: 10, chars: 1000, total: 6000 },
   recruiter: { messages: 1, chars: 5000, total: 5000 },
@@ -30,6 +32,8 @@ const LIMITS: Record<Mode, { messages: number; chars: number; total: number }> =
 // An HMAC-SHA-256 in base64url.
 const SIGNATURE = /^[\w-]{43}$/;
 const PAGE_PATH = /^\/[\w\-/]{0,200}$/;
+// The portfolio's files are cached at the edge; a hanging fetch must not hold up the visitor.
+const LOAD_TIMEOUT_MS = 5000;
 // Turnstile tokens are at most 2,048 characters.
 const MAX_TOKEN_CHARS = 2048;
 
@@ -72,7 +76,7 @@ export function parseChatRequest(body: unknown): ChatRequest {
     if (typeof content !== "string" || content.trim() === "") {
       throw new InvalidRequest("Message content must be a non-empty string");
     }
-    if (content.length > limits.chars) {
+    if (role === "user" && content.length > limits.chars) {
       throw new InvalidRequest(`Messages are limited to ${limits.chars} characters`);
     }
     total += content.length;
@@ -159,7 +163,10 @@ ${reply(locale)}`;
 }
 
 export async function loadKnowledge(url: string): Promise<string> {
-  const response = await fetch(url, { cf: { cacheTtl: 3600, cacheEverything: true } });
+  const response = await fetch(url, {
+    cf: { cacheTtl: 3600, cacheEverything: true },
+    signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
+  });
   if (!response.ok) throw new Error(`Knowledge fetch failed with ${response.status}`);
   return response.text();
 }
