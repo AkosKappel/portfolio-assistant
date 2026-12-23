@@ -325,8 +325,12 @@ const describe = (model: Pick<Model, "provider" | "model">) => ({
   model: model.model,
 });
 
-const reason = (cause: unknown) =>
-  cause instanceof ProviderError ? `status ${cause.status}` : String(cause).slice(0, 200);
+function reason(cause: unknown) {
+  if (cause instanceof ProviderError) return `status ${cause.status}`;
+  // The message of a JSON error quotes the text it could not parse, and answers are never logged.
+  if (cause instanceof SyntaxError) return "invalid JSON";
+  return String(cause).slice(0, 200);
+}
 
 /** The page pickers, tried in order. They share quotas and cooldowns with the answering models. */
 export const PAGE_PICKERS: PagePicker[] = [

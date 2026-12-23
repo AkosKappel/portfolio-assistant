@@ -57,6 +57,16 @@ afterEach(() => {
 });
 
 describe("streamAnswer", () => {
+  it("never logs the answer text of a broken event", async () => {
+    await streamAnswer(
+      [fakeModel("a", async () => sse(["data: secret answer\n\n"]))],
+      env,
+      "sys",
+      messages,
+    );
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("secret");
+  });
+
   it("streams from the first model that answers and leaves the rest untouched", async () => {
     const second = answering("b", "never");
     const answer = await streamAnswer(
