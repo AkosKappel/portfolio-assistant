@@ -125,7 +125,8 @@ async function handleFeedback(request: Request, env: Env, cors: Record<string, s
   return new Response(null, { status: 204, headers: cors });
 }
 
-// Swagger UI from a pinned CDN version, so the Worker bundle stays small. The POST routes need the
+// Swagger UI from a pinned CDN version, so the Worker bundle stays small. The integrity hashes
+// belong to that version: change them together. The POST routes need the
 // portfolio's origin and a Turnstile token, so only the GET routes can be tried from this page.
 const DOCS_PAGE = `<!doctype html>
 <html lang="en">
@@ -133,11 +134,11 @@ const DOCS_PAGE = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Portfolio Assistant API</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css" integrity="sha384-wxLW6kwyHktdDGr6Pv1zgm/VGJh99lfUbzSn6HNHBENZlCN7W602k9VkGdxuFvPn" crossorigin="anonymous">
 </head>
 <body>
   <div id="swagger-ui"></div>
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" integrity="sha384-wmyclcVGX/WhUkdkATwhaK1X1JtiNrr2EoYJ+diV3vj4v6OC5yCeSu+yW13SYJep" crossorigin="anonymous"></script>
   <script>
     SwaggerUIBundle({ url: "/openapi.json", dom_id: "#swagger-ui", supportedSubmitMethods: ["get", "head"] });
   </script>
