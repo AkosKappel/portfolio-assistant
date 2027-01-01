@@ -172,6 +172,17 @@ describe("POST /chat", () => {
     ]);
   });
 
+  it("caches the knowledge for an hour, but never an error", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = mockUpstream(() => new Response(sse("At IGT.")));
+    await chat({ messages });
+    const [, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit];
+    expect(init.cf).toEqual({
+      cacheEverything: true,
+      cacheTtlByStatus: { "200-299": 3600, "300-599": -1 },
+    });
+  });
+
   it("rejects invalid JSON and invalid requests without calling upstream", async () => {
     const fetchMock = mockUpstream(() => new Response(sse("never")));
     expect((await chat("{")).status).toBe(400);

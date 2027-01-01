@@ -164,7 +164,8 @@ ${reply(locale)}`;
 
 export async function loadKnowledge(url: string): Promise<string> {
   const response = await fetch(url, {
-    cf: { cacheTtl: 3600, cacheEverything: true },
+    // `cacheTtl` would keep an error page for the hour too, and the chat would stay down with it.
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 3600, "300-599": -1 } },
     signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Knowledge fetch failed with ${response.status}`);
