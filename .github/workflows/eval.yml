@@ -11,11 +11,12 @@ on:
     - cron: "0 21 * * 0"
   workflow_dispatch:
 
-# Writes the results to evals/history.json on main and redeploys the Worker, which serves them
-# at GET /evals for the portfolio's /assistant page. A push with GITHUB_TOKEN starts no other
-# workflow, so the deploy happens here.
+# Writes the results to evals/history.json on main and starts CI, which redeploys the Worker when
+# its checks pass. The Worker serves the results at GET /evals for the portfolio's /assistant page.
+# A push with GITHUB_TOKEN starts no other workflow, so CI is started by hand.
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}
@@ -27,7 +28,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -53,8 +54,7 @@ jobs:
       - name: Publish the results
         if: ${{ !cancelled() }}
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git diff --quiet evals/history.json && exit 0
           git config user.name "github-actions[bot]"
@@ -62,4 +62,4 @@ jobs:
           git commit -m "Record the eval results" evals/history.json
           git pull --rebase
           git push
-          pnpm run deploy
+          gh workflow run ci.yml --ref main
