@@ -3,12 +3,19 @@ import type { ChatMessage } from "./chat";
 /**
  * The browser keeps the conversation and sends it back with every question, so a visitor could
  * write fake earlier answers to steer the model into false claims about Ákos. Each answer is
- * therefore signed when it is sent, and only answers with a valid signature reach the model.
+ * therefore signed together with its question when it is sent, and only answers with a valid
+ * signature, below that question, reach the model.
  *
  * The signature follows the answer text after this separator. Models never send it: it is
  * removed from their text before it reaches the browser.
  */
 export const SIGNATURE_SEPARATOR = "\u001e";
+
+/**
+ * A job description is too long to send back, so the browser replaces it with this line in later
+ * questions. Must match `trimHistory` in the portfolio's `src/lib/assistant.ts`.
+ */
+export const JOB_DESCRIPTION_LINE = "(I pasted a job description to compare with his portfolio.)";
 
 const encoder = new TextEncoder();
 
@@ -50,10 +57,18 @@ export function withoutFollowUps(answer: string): string {
   return lines.slice(0, -1).join("\n").trimEnd();
 }
 
-export async function signAnswer(answer: string, secret: string): Promise<string> {
+/** What is signed. JSON keeps the border between the two texts unambiguous. */
+const signedText = (question: string, answer: string) =>
+  encoder.encode(JSON.stringify([question, answer]));
+
+export async function signAnswer(
+  question: string,
+  answer: string,
+  secret: string,
+): Promise<string> {
   const key = await importKey(secret);
   return toBase64Url(
-    await crypto.subtle.sign("HMAC", key, encoder.encode(withoutFollowUps(answer))),
+    await crypto.subtle.sign("HMAC", key, signedText(question, withoutFollowUps(answer))),
   );
 }
 
@@ -61,7 +76,7 @@ export async function signAnswer(answer: string, secret: string): Promise<string
  * Passes the answer text through, removing any separator a model might send, and appends the
  * separator and the signature once the answer is complete. A stream that breaks gets none.
  */
-export function signStream(secret: string): TransformStream<string, string> {
+export function signStream(question: string, secret: string): TransformStream<string, string> {
   let answer = "";
   return new TransformStream({
     transform(chunk, controller) {
@@ -70,7 +85,7 @@ export function signStream(secret: string): TransformStream<string, string> {
       if (text) controller.enqueue(text);
     },
     async flush(controller) {
-      controller.enqueue(`${SIGNATURE_SEPARATOR}${await signAnswer(answer, secret)}`);
+      controller.enqueue(`${SIGNATURE_SEPARATOR}${await signAnswer(question, answer, secret)}`);
     },
   });
 }
@@ -79,7 +94,7 @@ export function signStream(secret: string): TransformStream<string, string> {
 export type SignedMessage = ChatMessage & { signature?: string };
 
 /**
- * Keeps the visitor's messages and only the answers this Worker signed. An answer without a
+ * Keeps the visitor's messages and only the answers this Worker gave to them. An answer without a
  * valid signature is dropped rather than rejected, so chats saved before signing still work.
  */
 export async function keepSignedAnswers(
@@ -88,11 +103,15 @@ export async function keepSignedAnswers(
 ): Promise<ChatMessage[]> {
   const key = await importKey(secret);
   const kept: ChatMessage[] = [];
+  let question = "";
   for (const { role, content, signature } of messages) {
     if (role === "assistant") {
       const bytes = signature ? fromBase64Url(signature) : undefined;
       if (!bytes) continue;
-      if (!(await crypto.subtle.verify("HMAC", key, bytes, encoder.encode(content)))) continue;
+      if (!(await crypto.subtle.verify("HMAC", key, bytes, signedText(question, content))))
+        continue;
+    } else {
+      question = content;
     }
     kept.push({ role, content });
   }

@@ -12,7 +12,7 @@ import {
 } from "./guard";
 import { key, MODELS, PAGE_PICKERS, streamAnswer } from "./models";
 import openapi from "./openapi.json";
-import { keepSignedAnswers, signStream } from "./signature";
+import { JOB_DESCRIPTION_LINE, keepSignedAnswers, signStream } from "./signature";
 
 const error = (message: string, status: number, headers: Record<string, string> = {}) =>
   Response.json({ error: message }, { status, headers });
@@ -73,10 +73,13 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
   if (!answer) return fail("The assistant is busy, please try again in a minute", 503);
 
   // Compression would buffer the stream and deliver the whole answer at once, and
+  const question =
+    chat.mode === "recruiter" ? JOB_DESCRIPTION_LINE : messages[messages.length - 1].content;
+
   // `no-transform` turns it off on Cloudflare's edge. `wrangler dev` compresses anyway.
   const body = answer.body
     .pipeThrough(new TextDecoderStream())
-    .pipeThrough(signStream(env.ANSWER_SIGNING_KEY))
+    .pipeThrough(signStream(question, env.ANSWER_SIGNING_KEY))
     .pipeThrough(new TextEncoderStream());
   return new Response(body, {
     headers: {

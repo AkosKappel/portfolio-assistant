@@ -71,7 +71,7 @@
             "content": {
               "text/plain": {
                 "schema": { "type": "string" },
-                "description": "Markdown. The last line may suggest follow-up questions, starting with `>>` and separated by `|`. A complete answer ends with the separator U+001E and its signature (HMAC-SHA-256, base64url): send it back as `signature` with the answer.",
+                "description": "Markdown. The last line may suggest follow-up questions, starting with `>>` and separated by `|`. A complete answer ends with the separator U+001E and its signature (HMAC-SHA-256 of the question and the answer, base64url): send it back as `signature` with the answer.",
                 "example": "<the answer in Markdown>\n>> What did he build there? | Which languages does he use?"
               }
             }
@@ -184,7 +184,7 @@
           "signature": {
             "type": "string",
             "pattern": "^[\\w-]{43}$",
-            "description": "For answers: the signature that came with the answer. Answers without a valid one are left out of the conversation the model sees."
+            "description": "For answers: the signature that came with the answer. Answers without a valid one, or below another question, are left out of the conversation the model sees."
           }
         },
         "required": ["role", "content"]
