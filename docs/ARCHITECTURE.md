@@ -24,7 +24,7 @@ The Worker is stateless apart from in-memory cooldowns. It has no database and s
 1. **Guard** ([src/guard.ts](../src/guard.ts)), cheapest check first, so a rejected request never costs a Turnstile check or any model quota:
    1. The `Origin` header must be on `ALLOWED_ORIGINS`, or the answer is 403. Requests without one (curl, scripts) are rejected too.
    2. A body over 32 KB gets a 413. `Content-Length` is checked first, and the bytes are counted again while reading, so a chunked body without that header is capped too.
-   3. At most 5 requests a minute per IP (`CF-Connecting-IP`) through the `CHAT_RATE_LIMITER` binding, or a 429 with `Retry-After: 60`.
+   3. At most 5 requests a minute per IP (`CF-Connecting-IP`, for IPv6 its /64 network) through the `CHAT_RATE_LIMITER` binding, or a 429 with `Retry-After: 60`.
    4. The JSON body is validated ([src/chat.ts](../src/chat.ts) `parseChatRequest`): anything invalid gets a 400.
    5. The Turnstile token is verified with Cloudflare's siteverify API, together with the visitor's IP. A rejected token gets a 403. If siteverify cannot be reached within 5 s, the answer is a 503: the check fails closed rather than letting requests through. The token must also have been solved on a host in `ALLOWED_ORIGINS`, so a token from another site that embeds the widget key does not count (skipped for Cloudflare's test secret, which reports a placeholder host).
 2. **Load the knowledge** from `KNOWLEDGE_URL` ([src/chat.ts](../src/chat.ts) `loadKnowledge`). Cloudflare caches a successful response for an hour, so most requests never reach the portfolio; an error is never cached. If it fails or takes over 5 s, the answer is a 503.

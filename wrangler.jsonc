@@ -10,9 +10,9 @@
   "preview_urls": false,
   "ai": { "binding": "AI" },
   // At most 5 chat messages a minute per visitor IP. The namespace ID is any number unique to
-  // this account.
+  // this account; Movie Night uses 1001 and up.
   "ratelimits": [
-    { "name": "CHAT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+    { "name": "CHAT_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } }
   ],
   // `.dev.vars` adds the local portfolio (http://localhost:3000) for `wrangler dev`.
   "vars": {

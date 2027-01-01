@@ -195,6 +195,16 @@ describe("POST /chat", () => {
     });
   });
 
+  it("counts IPv6 visitors by their /64 network", async () => {
+    mockUpstream(() => new Response(sse("never")));
+    await chat("{", { origin: ORIGIN, "cf-connecting-ip": "2001:db8:1:2:a:b:c:d" });
+    await chat("{", { origin: ORIGIN, "cf-connecting-ip": "2001:db8::1" });
+    expect(vi.mocked(env.CHAT_RATE_LIMITER.limit).mock.calls).toEqual([
+      [{ key: "2001:db8:1:2" }],
+      [{ key: "2001:db8:0:0" }],
+    ]);
+  });
+
   it("rejects invalid JSON and invalid requests without calling upstream", async () => {
     const fetchMock = mockUpstream(() => new Response(sse("never")));
     expect((await chat("{")).status).toBe(400);

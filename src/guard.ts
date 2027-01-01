@@ -30,8 +30,20 @@ export function corsHeaders(origin: string): Record<string, string> {
   };
 }
 
-/** The visitor's IP, which Cloudflare sets on every request; the rate limit is keyed on it. */
+/** The visitor's IP, which Cloudflare sets on every request. */
 export const clientIp = (request: Request) => request.headers.get("cf-connecting-ip") ?? "unknown";
+
+/**
+ * What the rate limits count: the address, or for IPv6 its /64 network, since a visitor usually
+ * controls all of that.
+ */
+export function limitKey(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [start, end] = ip.split("::").map((part) => (part ? part.split(":") : []));
+  if (!end) return start.slice(0, 4).join(":");
+  const zeros = Array(8 - start.length - end.length).fill("0");
+  return [...start, ...zeros, ...end].slice(0, 4).join(":");
+}
 
 export function bodyTooLarge(request: Request) {
   return Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES;

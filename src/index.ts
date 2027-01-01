@@ -6,6 +6,7 @@ import {
   bodyTooLarge,
   clientIp,
   corsHeaders,
+  limitKey,
   readBody,
   TurnstileUnavailable,
   verifyTurnstile,
@@ -26,7 +27,7 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
   if (bodyTooLarge(request)) return fail("Request is too large", 413);
 
   const ip = clientIp(request);
-  const { success: withinLimit } = await env.CHAT_RATE_LIMITER.limit({ key: ip });
+  const { success: withinLimit } = await env.CHAT_RATE_LIMITER.limit({ key: limitKey(ip) });
   if (!withinLimit) {
     return fail("Too many messages, please wait a minute", 429, { "retry-after": "60" });
   }
@@ -72,10 +73,10 @@ async function handleChat(request: Request, env: Env, cors: Record<string, strin
   const answer = await streamAnswer(MODELS, env, system, messages);
   if (!answer) return fail("The assistant is busy, please try again in a minute", 503);
 
-  // Compression would buffer the stream and deliver the whole answer at once, and
   const question =
     chat.mode === "recruiter" ? JOB_DESCRIPTION_LINE : messages[messages.length - 1].content;
 
+  // Compression would buffer the stream and deliver the whole answer at once, and
   // `no-transform` turns it off on Cloudflare's edge. `wrangler dev` compresses anyway.
   const body = answer.body
     .pipeThrough(new TextDecoderStream())
@@ -110,7 +111,7 @@ async function handleFeedback(request: Request, env: Env, cors: Record<string, s
   if (bodyTooLarge(request)) return fail("Request is too large", 413);
 
   const { success: withinLimit } = await env.CHAT_RATE_LIMITER.limit({
-    key: `feedback:${clientIp(request)}`,
+    key: `feedback:${limitKey(clientIp(request))}`,
   });
   if (!withinLimit) return fail("Too many ratings, please wait a minute", 429);
 
