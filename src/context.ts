@@ -67,17 +67,17 @@ export async function prepareAnswer(
 
   const pages = splitKnowledge(knowledge);
   const current = pages.find((page) => page.path === chat.page);
-  const page = chat.page ? { path: chat.page, title: current?.title } : undefined;
   const picked = pages.length
     ? await pickPages(
         pickers,
         env,
-        pickerPrompt(tableOfContents(pages), chat.page),
+        pickerPrompt(tableOfContents(pages), current?.path),
         chat.messages,
         pages.map((p) => p.path),
       )
     : undefined;
-  if (!picked) return { system: buildSystemPrompt(knowledge, chat.locale, { page }), sources: [] };
+  if (!picked)
+    return { system: buildSystemPrompt(knowledge, chat.locale, { page: current }), sources: [] };
 
   // A technology question needs the jobs as well as the projects, but pickers often name only
   // /projects for it (the Elixir eval case, 2026-11-30), so the jobs come along every time.
@@ -93,7 +93,7 @@ export async function prepareAnswer(
     : undefined;
   const text = `${introduction(knowledge)}\n\n${pagesText(pages, paths, full)}`;
   return {
-    system: buildSystemPrompt(text, chat.locale, { picked: true, page }),
+    system: buildSystemPrompt(text, chat.locale, { picked: true, page: current }),
     sources: pages
       .filter((p) => chosen.includes(p.path))
       .map(({ path, title }) => ({ path, title })),

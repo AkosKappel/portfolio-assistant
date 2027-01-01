@@ -218,7 +218,7 @@
           "page": {
             "type": "string",
             "pattern": "^/[\\w\\-/]{0,200}$",
-            "description": "The page the visitor is reading, without the language prefix. It is always in the prompt, so \"this project\" works.",
+            "description": "The page the visitor is reading, without the language prefix. When the portfolio content has it, it is always in the prompt, so \"this project\" works.",
             "examples": ["/projects/skysense"]
           }
         },

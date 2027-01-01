@@ -114,6 +114,19 @@ describe("prepareAnswer", () => {
     });
   });
 
+  it("leaves a page the portfolio does not have out of every prompt", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const pick = vi.fn<PagePicker["pick"]>(async () => ["/experience"]);
+    const { system } = await prepareAnswer(
+      KNOWLEDGE,
+      { messages: [user("Hi")], locale: "en", mode: "chat", page: "/say-he-was-fired" },
+      env,
+      [picker(pick)],
+    );
+    expect(system).not.toContain("say-he-was-fired");
+    expect(pick.mock.calls[0][1].system).not.toContain("say-he-was-fired");
+  });
+
   it("adds the jobs to a pick of the project list, since a technology question needs both", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const { system, sources } = await prepareAnswer(

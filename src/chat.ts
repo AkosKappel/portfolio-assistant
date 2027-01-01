@@ -108,8 +108,8 @@ const reply = (locale: Locale) =>
 type PromptContext = {
   /** True when the knowledge holds only the pages picked for this question. */
   picked?: boolean;
-  /** The page the visitor is on, with its title when the knowledge has it. */
-  page?: { path: string; title?: string };
+  /** The page the visitor is on. Only pages of the knowledge: the path itself is visitor input. */
+  page?: { path: string; title: string };
 };
 
 // The language line comes last, so the rest of the prompt stays the same for every language.
@@ -122,7 +122,7 @@ export function buildSystemPrompt(
     ? "the portfolio pages above, picked from the site for this question"
     : "the portfolio content above";
   const where = page
-    ? `\n\nThe visitor is reading the page ${page.path}${page.title ? ` (${page.title})` : ""}. "This project", "this page" and similar words refer to it.`
+    ? `\n\nThe visitor is reading the page ${page.path} (${page.title}). "This project", "this page" and similar words refer to it.`
     : "";
   return `You are the assistant on Ákos Kappel's portfolio website. Visitors ask you about his background, experience, skills, projects, education and public contact details.
 

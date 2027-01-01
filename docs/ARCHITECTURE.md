@@ -30,7 +30,7 @@ The Worker is stateless apart from in-memory cooldowns. It has no database and s
 2. **Load the knowledge** from `KNOWLEDGE_URL` ([src/chat.ts](../src/chat.ts) `loadKnowledge`). Cloudflare caches a successful response for an hour, so most requests never reach the portfolio; an error is never cached. If it fails or takes over 5 s, the answer is a 503.
 3. **Check the earlier answers** ([src/signature.ts](../src/signature.ts) `keepSignedAnswers`): the browser sends the conversation back, so it could carry fake answers that steer the model into false claims about Ákos. Every answer is signed together with its question when it is sent (step 7), and an answer in the history without a valid signature, or below another question, is left out. It is dropped rather than rejected, so chats saved before signing still work.
 4. **Pick the pages** ([src/context.ts](../src/context.ts) `prepareAnswer`, see Page picking): a small function call chooses which pages of the knowledge the question needs.
-5. **Build the system prompt** (`buildSystemPrompt`): an introduction, the picked pages (or the whole knowledge) inside `<portfolio>` tags, the page the visitor is reading, the rules, and last the reply language. Recruiter mode uses `buildRecruiterPrompt` with the whole knowledge instead.
+5. **Build the system prompt** (`buildSystemPrompt`): an introduction, the picked pages (or the whole knowledge) inside `<portfolio>` tags, the page the visitor is reading when the knowledge has it, the rules, and last the reply language. Recruiter mode uses `buildRecruiterPrompt` with the whole knowledge instead.
 6. **Find a model that answers** ([src/models.ts](../src/models.ts) `streamAnswer`): try each model in `MODELS` order until one sends answer text (see Fallback).
 7. **Stream the answer** as plain text, with the model in `X-Assistant-Model` and the picked pages in `X-Assistant-Sources`. [src/stream.ts](../src/stream.ts) `sseToText` turns the provider's server-sent events into text as they arrive. Only the answer is kept (`choices[0].delta.content`, or `response` from Workers AI), so hidden reasoning never reaches the browser. A stream counts as complete only once it sends a `finish_reason` or `[DONE]`; one that just stops errors instead (see Fallback). Once the answer is complete, `signStream` appends the separator U+001E and an HMAC-SHA-256 of the answer without its follow-up line, keyed with `ANSWER_SIGNING_KEY`. A cut-off answer gets no signature.
 
@@ -123,7 +123,7 @@ The answer's response names the model that wrote it in `X-Assistant-Model` (for 
 
 Optional body fields:
 
-- `page`: the site page the visitor is reading, without the language prefix (`/projects/skysense`). That page is always in the prompt, so "this project" works.
+- `page`: the site page the visitor is reading, without the language prefix (`/projects/skysense`). When the knowledge has that page, it is always in the prompt, so "this project" works. Any other path is ignored.
 - `mode: "recruiter"`: the only message is a job description (up to 5,000 characters). The answer compares it with the whole portfolio: overall fit, matches, partial matches, and what the portfolio does not show.
 
 `X-Assistant-Sources` lists the pages the answer was written from, as URL-encoded JSON (`[{"path":"/experience","title":"Experience"}]`); it is `[]` when the whole knowledge was used.
