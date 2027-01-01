@@ -1,10 +1,12 @@
 import type { ChatMessage } from "./chat";
-import { sseToText } from "./stream";
+import { sseToText, UnusableAnswer } from "./stream";
 
 // Reasoning models spend part of this on hidden reasoning, so it is higher than the visible answer.
 const MAX_OUTPUT_TOKENS = 1000;
 // A model that has not produced any answer text by then is skipped.
 const FIRST_TEXT_TIMEOUT_MS = 8000;
+// An answer that stops for this long is given up, so the visitor can ask again.
+const NEXT_TEXT_TIMEOUT_MS = 10_000;
 // No new attempt starts after this, so a visitor never waits on every model timing out in turn.
 const TOTAL_DEADLINE_MS = 20_000;
 // English averages about four characters per token; the estimate only decides which models to skip.
@@ -177,9 +179,9 @@ function openAiCompatiblePicker(
         choices?: { message?: { tool_calls?: { function?: { arguments?: string } }[] } }[];
       };
       const call = data.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
-      if (!call) throw new Error("no get_pages call");
+      if (!call) throw new UnusableAnswer("no get_pages call");
       const chosen = (JSON.parse(call) as { paths?: unknown }).paths;
-      if (!Array.isArray(chosen)) throw new Error("get_pages call without paths");
+      if (!Array.isArray(chosen)) throw new UnusableAnswer("get_pages call without paths");
       return chosen.filter((path): path is string => paths.includes(path)).slice(0, MAX_PAGES);
     },
   };
@@ -219,10 +221,12 @@ export const key = (model: Pick<Model, "provider" | "model">) => `${model.provid
 
 /**
  * How long to skip a model after it failed. A rejected request (a 400 from a content filter, say)
- * says nothing about the model's health, and cooling down on it would let a visitor switch models
- * off with crafted messages, so only quota, server, timeout and network failures count.
+ * or an unusable answer (no page chosen, broken JSON) says nothing about the model's health, and
+ * cooling down on it would let a visitor switch models off with crafted messages, so only quota,
+ * server, timeout and network failures count.
  */
 function cooldownSeconds(cause: unknown) {
+  if (cause instanceof UnusableAnswer || cause instanceof SyntaxError) return 0;
   if (!(cause instanceof ProviderError)) return 30;
   if (cause.status === 429) return Math.min(cause.retryAfterSeconds ?? 60, 600);
   return cause.status >= 500 ? 30 : 0;
@@ -231,6 +235,19 @@ function cooldownSeconds(cause: unknown) {
 function coolDown(model: Pick<Model, "provider" | "model">, cause: unknown) {
   const seconds = cooldownSeconds(cause);
   if (seconds > 0) cooldowns.set(key(model), Date.now() + seconds * 1000);
+}
+
+/** The result of `work`, or an error when it takes longer than `ms`. */
+async function within<T>(ms: number, message: string, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -258,10 +275,6 @@ export async function streamAnswer(
     attempts++;
 
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("no answer text in time")), FIRST_TEXT_TIMEOUT_MS);
-    });
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     const firstText = async () => {
       const body = await model.open(env, { system, messages, signal: controller.signal });
@@ -270,14 +283,12 @@ export async function streamAnswer(
     };
 
     try {
-      const first = await Promise.race([firstText(), timeout]);
-      clearTimeout(timer);
-      if (first.done || !reader) throw new Error("empty answer");
+      const first = await within(FIRST_TEXT_TIMEOUT_MS, "no answer text in time", firstText());
+      if (first.done || !reader) throw new UnusableAnswer("empty answer");
 
       console.log({ event: "model_used", ...describe(model), attempts, ms: Date.now() - started });
       return { body: continueStream(first.value, reader, model), model: key(model) };
     } catch (cause) {
-      clearTimeout(timer);
       controller.abort();
       reader?.cancel().catch(() => {});
       coolDown(model, cause);
@@ -305,13 +316,14 @@ function continueStream(
     },
     async pull(controller) {
       try {
-        const { done, value } = await reader.read();
+        const { done, value } = await within(NEXT_TEXT_TIMEOUT_MS, "answer stalled", reader.read());
         if (done) controller.close();
         else controller.enqueue(value);
       } catch (cause) {
         // Erroring the stream drops the connection, so the browser can tell the answer was cut off.
         console.error({ event: "stream_broken", ...describe(model), reason: reason(cause) });
         controller.error(cause);
+        reader.cancel(cause).catch(() => {});
       }
     },
     cancel(cause) {
@@ -359,7 +371,7 @@ export async function pickPages(
         paths,
         signal: AbortSignal.timeout(PICK_TIMEOUT_MS),
       });
-      if (chosen.length === 0) throw new Error("no known page chosen");
+      if (chosen.length === 0) throw new UnusableAnswer("no known page chosen");
       console.log({
         event: "pages_picked",
         ...describe(picker),

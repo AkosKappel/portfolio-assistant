@@ -155,6 +155,21 @@ describe("streamAnswer", () => {
       messages,
     );
     expect(await read(answer)).toBe("From c");
+    // An empty answer can come from the message itself, so only the server error counts.
+    expect([...cooldowns.keys()]).toEqual(["fake/error-event"]);
+  });
+
+  it("gives up an answer that stops arriving", async () => {
+    vi.useFakeTimers();
+    const answer = await streamAnswer(
+      [fakeModel("a", async () => sse([event("Half an")], "hang"))],
+      env,
+      "sys",
+      messages,
+    );
+    const text = expect(read(answer)).rejects.toThrow("answer stalled");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await text;
   });
 
   it("returns undefined when every model fails", async () => {
@@ -263,5 +278,11 @@ describe("page pickers", () => {
     const picked = await pickPages([failing, working], env, "sys", messages, ["/contact"]);
     expect(picked).toEqual({ paths: ["/contact"], picker: "fake/b" });
     expect(cooldowns.get("fake/a")).toBeGreaterThan(Date.now() + 80_000);
+  });
+
+  it("does not cool down a picker that found no page for a message", async () => {
+    const picker = { provider: "fake", model: "a", pick: vi.fn(async () => []) };
+    expect(await pickPages([picker], env, "sys", messages, ["/contact"])).toBe(undefined);
+    expect(cooldowns.size).toBe(0);
   });
 });

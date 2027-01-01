@@ -49,17 +49,19 @@ On 2026-11-25, Gemma answered 33 of 34 eval cases from picked pages (97 %), the 
 
 ## Fallback
 
-| Situation                                            | What happens                                                                                                                      |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Error status (429, 5xx, any 4xx) or network error    | Next model. Visitor input was already validated, so a provider error is never the visitor's fault.                                |
-| Error event in the stream, or an answer without text | Next model                                                                                                                        |
-| Stream stops without a `finish_reason` or `[DONE]`   | Before any text: next model. After text started: the answer is cut off (row below). Gemini does this to about one stream in five. |
-| No answer text within 8 s                            | Abort the request, next model                                                                                                     |
-| Answer text has started                              | No more fallback. If the stream then breaks, the response is aborted so the browser sees a cut-off answer.                        |
-| 20 s passed since the first attempt                  | No new attempts                                                                                                                   |
-| Every model failed or was skipped                    | 503 "The assistant is busy, please try again in a minute"                                                                         |
+| Situation                                                                     | What happens                                                                                                                      |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Error status (429, 5xx, any 4xx) or network error                             | Next model. Visitor input was already validated, so a provider error is never the visitor's fault.                                |
+| Error event in the stream, or an answer without text                          | Next model                                                                                                                        |
+| Answer cut off by the provider (`finish_reason` `length` or `content_filter`) | The same as a stream that stops, in the next row                                                                                  |
+| Stream stops without a `finish_reason` or `[DONE]`                            | Before any text: next model. After text started: the answer is cut off (row below). Gemini does this to about one stream in five. |
+| No answer text within 8 s                                                     | Abort the request, next model                                                                                                     |
+| Answer text has started                                                       | No more fallback. If the stream then breaks, the response is aborted so the browser sees a cut-off answer.                        |
+| No more text for 10 s after the answer started                                | The answer is cut off (row above)                                                                                                 |
+| 20 s passed since the first attempt                                           | No new attempts                                                                                                                   |
+| Every model failed or was skipped                                             | 503 "The assistant is busy, please try again in a minute"                                                                         |
 
-A model that failed cools down and is skipped until then: after a 429 for its `Retry-After` (60 s when missing, at most 10 minutes), after a 5xx, a timeout or a network error for 30 s. Other 4xx errors (a content filter rejecting a message, say) cause no cooldown, so a visitor cannot switch models off with crafted messages. The cooldowns are an in-memory map per Worker isolate, so they are best effort: another isolate may still try a cooling model once.
+A model that failed cools down and is skipped until then: after a 429 for its `Retry-After` (60 s when missing, at most 10 minutes), after a 5xx, a timeout or a network error for 30 s. Other 4xx errors (a content filter rejecting a message, say) and unusable answers (empty, cut off before any text, no page picked) cause no cooldown, so a visitor cannot switch models off with crafted messages. The cooldowns are an in-memory map per Worker isolate, so they are best effort: another isolate may still try a cooling model once.
 
 ## The chat in the portfolio
 

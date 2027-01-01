@@ -40,6 +40,12 @@ describe("sseToText", () => {
     expect(await new Response(sseToText(streamOf(delta("Done"), finish))).text()).toBe("Done");
   });
 
+  it("errors when the provider cut the answer off", async () => {
+    const finish = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "length" }] })}\n\n`;
+    const cutOff = new Response(sseToText(streamOf(delta("Half an"), finish, "data: [DONE]\n\n")));
+    await expect(cutOff.text()).rejects.toThrow("Answer cut off: length");
+  });
+
   it("errors when the stream stops without finishing, as Gemini's sometimes does", async () => {
     const cutOff = new Response(sseToText(streamOf(delta("Ákos built a REST"))));
     await expect(cutOff.text()).rejects.toThrow("Stream ended before the answer was complete");
